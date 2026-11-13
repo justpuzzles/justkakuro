@@ -30,6 +30,15 @@ struct BoardView: View {
     /// enters a digit, which is one whole state more than a remote should ask
     /// for. Black cells are left unfocusable so the engine steps over them.
     @FocusState private var focusedCell: GridPosition?
+    #if os(tvOS)
+    /// The board is disabled while the digit chooser (or the pause screen) is
+    /// over it, which takes focus off its cells. When it comes back the focus
+    /// engine lands on whatever cell it likes, usually the first, and since
+    /// focus is the selection the cursor jumped back to the top-left after
+    /// every digit. The selection at the moment of disabling is put back.
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var resumeCell: GridPosition?
+    #endif
 
     var body: some View {
         GeometryReader { proxy in
@@ -98,6 +107,24 @@ struct BoardView: View {
         .onChange(of: focusedCell) { _, pos in
             guard let pos, game.puzzle.cells[pos.row][pos.col].isWhite else { return }
             game.selected = pos
+        }
+        // And the other way: a lesson step moves the selection onto the cell
+        // it wants filled. Without this the ring jumped there while focus
+        // stayed behind, and the next press of Select entered the digit
+        // wherever focus was, which the lesson then rejected.
+        .onChange(of: game.selected) { _, pos in
+            guard let pos, pos != focusedCell else { return }
+            focusedCell = pos
+        }
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled {
+                resumeCell = game.selected
+            } else if let cell = resumeCell {
+                resumeCell = nil
+                // After the focus engine's own pick on re-enabling, or that
+                // pick lands second and wins.
+                Task { @MainActor in focusedCell = cell }
+            }
         }
         #endif
     }
@@ -179,6 +206,14 @@ struct BoardView: View {
             .contentShape(Rectangle())
             .focusable(true)
             .focused($focusedCell, equals: pos)
+            .onTapGesture(perform: activate)
+        #elseif os(visionOS)
+        // Vision Pro has no cursor either: the gaze highlight is how a player
+        // sees which cell a pinch will land on. Square, to match the cell.
+        content()
+            .contentShape(Rectangle())
+            .contentShape(.hoverEffect, Rectangle())
+            .hoverEffect(.highlight)
             .onTapGesture(perform: activate)
         #else
         content()

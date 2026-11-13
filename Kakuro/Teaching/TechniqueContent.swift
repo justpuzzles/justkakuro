@@ -115,9 +115,9 @@ nonisolated enum TechniqueContent {
 
     static func resolution(for step: TechniqueApplication, puzzle: KakuroPuzzle) -> String {
         if let placement = step.placements.first {
-            return "\(detail(for: step, puzzle: puzzle)) Tap Apply to place \(placement.digit)."
+            return "\(detail(for: step, puzzle: puzzle)) \(InputWording.press) Apply to place \(placement.digit)."
         }
-        return "\(detail(for: step, puzzle: puzzle)) Tap Apply to update the notes."
+        return "\(detail(for: step, puzzle: puzzle)) \(InputWording.press) Apply to update the notes."
     }
 
     // MARK: - Helpers

@@ -10,6 +10,10 @@ struct TutorialView: View {
     @State private var tappedClue: ClueSelection?
     @State private var fraction: Double = 0
     @State private var startedAt = Date.now
+    #if os(tvOS)
+    /// tvOS only: Select on a focused cell opens the digit chooser.
+    @State private var choosingDigit = false
+    #endif
 
     var body: some View {
         ZStack {
@@ -25,25 +29,7 @@ struct TutorialView: View {
         .swipeBackDisabled()
         .puzzleKeyboard { command in
             guard let engine else { return }
-            // Everything goes through the engine, never through the game. The
-            // lesson script decides whether an entry counts, and the pad on
-            // screen is wired the same way (TutorialPadView).
-            switch command {
-            case .digit(let digit):
-                engine.handleDigit(digit)
-            case .toggleNotes:
-                engine.game.notesMode.toggle()
-            case .move(let direction):
-                if let target = engine.game.nextWhite(from: engine.game.selected, direction) {
-                    engine.handleTap(target)
-                }
-            // Erase, undo and deselect have no key here because the lesson pad
-            // has no such buttons: a lesson is a fixed sequence, and letting the
-            // keyboard unwind it would leave the script pointing at a step the
-            // board no longer matches.
-            case .erase, .undo, .deselect:
-                break
-            }
+            handle(command, engine: engine)
         }
         .task {
             guard engine == nil else { return }
@@ -54,6 +40,28 @@ struct TutorialView: View {
             } else if let technique, let lesson = await buildLesson(technique) {
                 engine = TutorialEngine(lesson: lesson)
             }
+        }
+    }
+
+    /// Everything goes through the engine, never through the game. The lesson
+    /// script decides whether an entry counts, and the pad on screen and the
+    /// tvOS chooser are wired the same way.
+    private func handle(_ command: PuzzleKeyCommand, engine: TutorialEngine) {
+        switch command {
+        case .digit(let digit):
+            engine.handleDigit(digit)
+        case .toggleNotes:
+            engine.game.notesMode.toggle()
+        case .move(let direction):
+            if let target = engine.game.nextWhite(from: engine.game.selected, direction) {
+                engine.handleTap(target)
+            }
+        // Erase, undo and deselect have no key here because the lesson pad
+        // has no such buttons: a lesson is a fixed sequence, and letting the
+        // keyboard unwind it would leave the script pointing at a step the
+        // board no longer matches.
+        case .erase, .undo, .deselect:
+            break
         }
     }
 
@@ -80,23 +88,54 @@ struct TutorialView: View {
     }
 
     private func lessonBody(_ engine: TutorialEngine) -> some View {
-        VStack(spacing: 14) {
-            BoardView(game: engine.game, highlighted: engine.highlightedCells) { pos in
-                handleTap(pos, engine: engine)
+        ZStack {
+            VStack(spacing: 14) {
+                #if os(tvOS)
+                // No keypad on a television, as in GameView. Focus is the
+                // selection there, so walking down to a keypad under the board
+                // re-selected the bottom cell, and the lesson (which wants its
+                // own cell selected) rejected every digit: no lesson could be
+                // finished. Select on a cell opens the chooser instead.
+                BoardView(game: engine.game, highlighted: engine.highlightedCells,
+                          onTap: { pos in handleTap(pos, engine: engine) },
+                          onActivate: { _ in choosingDigit = true })
+                    .modifier(WiggleEffect(active: engine.wiggle))
+                    .disabled(choosingDigit)
+                #else
+                BoardView(game: engine.game, highlighted: engine.highlightedCells) { pos in
+                    handleTap(pos, engine: engine)
+                }
+                .modifier(WiggleEffect(active: engine.wiggle))
+                #endif
+
+                coachBubble(engine)
+
+                Spacer(minLength: 0)
+
+                #if !os(tvOS)
+                TutorialPadView(engine: engine)
+                #endif
             }
-            .modifier(WiggleEffect(active: engine.wiggle))
-
-            coachBubble(engine)
-
-            Spacer(minLength: 0)
-
-            TutorialPadView(engine: engine)
+            .padding(16)
+            // Match every other screen: without this the pad stretches
+            // across a 13-inch iPad, giving ~190pt digit keys.
+            .frame(maxWidth: Metrics.column)
+            .frame(maxWidth: .infinity)
+            #if os(tvOS)
+            if choosingDigit {
+                Color.black.opacity(0.45).ignoresSafeArea()
+                // Digits and Notes only: no erase, undo or hints in a lesson.
+                DigitChooser(
+                    notesMode: engine.game.notesMode,
+                    handle: { handle($0, engine: engine) },
+                    close: { choosingDigit = false })
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
+            }
+            #endif
         }
-        .padding(16)
-        // Match every other screen: without this the pad stretches
-        // across a 13-inch iPad, giving ~190pt digit keys.
-        .frame(maxWidth: Metrics.column)
-        .frame(maxWidth: .infinity)
+        #if os(tvOS)
+        .animation(Motion.overlay, value: choosingDigit)
+        #endif
         .sheet(item: $tappedClue) { selection in
             CombinationSheet(selection: selection) { engine.game.remainingCombinations(for: $0) }
         }
@@ -182,7 +221,7 @@ struct TutorialPadView: View {
                     Text("\(digit)")
                         .font(Theme.digitFont(size: 22))
                         .foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.target(48))
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface))
                 }
                 .buttonStyle(.kakuro)
@@ -193,7 +232,7 @@ struct TutorialPadView: View {
                 Image(systemName: engine.game.notesMode ? "pencil.circle.fill" : "pencil.circle")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(engine.game.notesMode ? Theme.paper : Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.target(48))
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(engine.game.notesMode ? Theme.indigo : Theme.surface)

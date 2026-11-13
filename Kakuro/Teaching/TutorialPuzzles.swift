@@ -119,7 +119,7 @@ nonisolated enum TutorialPuzzles {
                 .sayHighlighting("A row or column of white cells is a run. The clue in the split cell is the run's total: top-right for across, bottom-left for down.", [a, b, c, d]),
                 .sayHighlighting("This across run must add to 3. Two different digits that sum to 3: only 1 and 2. A digit never repeats inside a run.", [a, b]),
                 .sayHighlighting("Which order? The down clue decides. This column adds to 4, so its two digits are 1 and 3. The shared cell must work for both.", [a, c]),
-                .requireEntry("The shared cell appears in both {1,2} and {1,3}, so it must be 1. Tap the pad to place it.", a, 1),
+                .requireEntry("The shared cell appears in both {1,2} and {1,3}, so it must be 1. \(InputWording.placeDigit(1))", a, 1),
                 .requireEntry("With 1 placed, the across run needs 2 more. Place the 2.", b, 2),
                 .requireEntry("The down run needs 3 more. Place the 3.", c, 3),
                 .requireEntry("Last cell: the bottom row must total 8, and 8 − 3 = 5.", d, 5),
@@ -176,7 +176,10 @@ nonisolated enum TutorialPuzzles {
                 .sayHighlighting("The crossing 16 down is also magic: {7,9}. The shared corner must be in both {8,9} and {7,9}, so only 9 fits.", [topLeft]),
                 .requireEntry("Place the 9 where the two magic blocks cross.", topLeft, 9),
                 .requireEntry("The 17 run's other cell takes the remaining 8.", topRight, 8),
-                .solveFreely("The rest of the board is magic blocks crossing magic blocks. Finish it, and tap a clue any time to see a run's combinations."),
+                .solveFreely("The rest of the board is magic blocks crossing magic blocks. Finish it"
+                              + (InputWording.cluesOpen
+                                 ? ", and \(InputWording.pressLowercased) a clue any time to see a run's combinations."
+                                 : ".")),
                 .celebrate("Magic blocks first, always. Low sums (3, 4, 6, 7) and high sums (16, 17, 23, 24) are where every Kakuro cracks open."),
             ]
         )
@@ -227,7 +230,10 @@ nonisolated enum TutorialPuzzles {
             steps: [
                 .say(TechniqueContent.lesson(for: technique)),
                 .say(TechniqueContent.rule(for: technique)),
-                .solveFreely("Solve this board. It needs \(technique.displayName) at least once. Tap any clue to see which digit sets still fit."),
+                .solveFreely("Solve this board. It needs \(technique.displayName) at least once."
+                              + (InputWording.cluesOpen
+                                 ? " \(InputWording.press) any clue to see which digit sets still fit."
+                                 : "")),
                 .celebrate("\(technique.displayName) added to your toolkit. Drill it in Practice to make it automatic."),
             ],
             techniqueProfile: generated.techniqueProfile

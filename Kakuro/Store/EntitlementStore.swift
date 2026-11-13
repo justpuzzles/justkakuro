@@ -174,7 +174,7 @@ final class EntitlementStore {
             case .unverified:
                 purchaseState = .failed(
                     "That purchase could not be verified with the App Store, so nothing has been unlocked. "
-                    + "If you were charged, tap Restore purchases.")
+                    + "If you were charged, \(InputWording.pressLowercased) Restore purchases.")
             }
         } catch {
             purchaseState = .failed(error.localizedDescription)

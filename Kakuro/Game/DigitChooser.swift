@@ -11,20 +11,28 @@ import SwiftUI
 ///
 /// It calls nothing but `PuzzleKeyCommand`, so it shares an entry point with the
 /// hardware keyboard rather than inventing a second path into the game.
+///
+/// Games, drills and lessons all use it. A lesson passes nil for the keys it
+/// has no use for (erase, undo, hints), and a nil key is not drawn: a lesson is
+/// a fixed sequence, and letting the remote unwind it would leave the script
+/// pointing at a step the board no longer matches.
 struct DigitChooser: View {
     /// Notes mode is shown so the player can see which mode they are placing in.
     let notesMode: Bool
-    let canErase: Bool
-    let paused: Bool
+    /// Nil hides the key; false shows it disabled.
+    var canErase: Bool? = nil
+    var canUndo: Bool? = nil
+    var paused = false
     let handle: (PuzzleKeyCommand) -> Void
     /// Board-level actions that are not digit entry. They live here because the
     /// alternative was a separate control strip on the screen, and focus could
     /// not reliably travel between it and the grid: the remote would go up out
     /// of the board and find nothing, or worse, get in and not get back. One
-    /// focusable surface at a time removes the whole class of problem.
-    let onHint: () -> Void
-    let onAutoNotes: () -> Void
-    let onPause: () -> Void
+    /// focusable surface at a time removes the whole class of problem. Nil
+    /// leaves the button out.
+    var onHint: (() -> Void)? = nil
+    var onAutoNotes: (() -> Void)? = nil
+    var onPause: (() -> Void)? = nil
     let close: () -> Void
 
     @FocusState private var focused: PuzzleKeyCommand?
@@ -47,16 +55,32 @@ struct DigitChooser: View {
                           systemImage: notesMode ? "pencil.circle.fill" : "pencil.circle")
                         .font(.title3)
                 }
-                key(.erase) {
-                    Label("Erase", systemImage: "delete.left")
-                        .font(.title3)
+                if let canErase {
+                    key(.erase) {
+                        Label("Erase", systemImage: "delete.left")
+                            .font(.title3)
+                    }
+                    .disabled(!canErase)
                 }
-                .disabled(!canErase)
+                // The pad's Undo on every other platform. Without it a remote
+                // had no way back from a wrong digit but erasing it, and none
+                // at all from a mistaken Auto notes or hint.
+                if let canUndo {
+                    key(.undo) {
+                        Label("Undo", systemImage: "arrow.uturn.backward")
+                            .font(.title3)
+                    }
+                    .disabled(!canUndo)
+                }
             }
-            HStack(spacing: 16) {
-                action("Hint", "lightbulb", onHint)
-                action("Auto notes", "wand.and.stars", onAutoNotes)
-                action(paused ? "Resume" : "Pause", paused ? "play" : "pause", onPause)
+            if onHint != nil || onAutoNotes != nil || onPause != nil {
+                HStack(spacing: 16) {
+                    if let onHint { action("Hint", "lightbulb", onHint) }
+                    if let onAutoNotes { action("Auto notes", "wand.and.stars", onAutoNotes) }
+                    if let onPause {
+                        action(paused ? "Resume" : "Pause", paused ? "play" : "pause", onPause)
+                    }
+                }
             }
         }
         .padding(40)

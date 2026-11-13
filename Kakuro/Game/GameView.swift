@@ -44,6 +44,8 @@ struct GameView: View {
     #if os(tvOS)
     /// tvOS only: Select on a focused cell opens the digit chooser.
     @State private var choosingDigit = false
+    /// tvOS only: Resume takes focus when the pause screen appears.
+    @FocusState private var resumeFocused: Bool
     #endif
 
     var body: some View {
@@ -60,8 +62,10 @@ struct GameView: View {
                 // onto the hidden grid behind: the panel stayed on screen with
                 // nothing in it focused and no key doing anything. Disabling the
                 // board takes its cells out of the focus engine entirely for as
-                // long as the chooser is up.
-                .disabled(choosingDigit)
+                // long as the chooser is up. The same goes for the pause screen:
+                // its cells are covered, and focus left on them meant the
+                // remote moved an invisible cursor while Resume sat unreachable.
+                .disabled(choosingDigit || game.phase == .paused)
                 #endif
             if game.phase == .paused {
                 pauseOverlay
@@ -82,6 +86,7 @@ struct GameView: View {
                     notesMode: game.notesMode,
                     canErase: game.selected.map { game.board.entry(at: $0) != nil
                         || !game.board.notes(at: $0).isEmpty } ?? false,
+                    canUndo: game.canUndo,
                     paused: game.phase == .paused,
                     handle: { game.handle($0) },
                     onHint: { requestHint() },
@@ -102,7 +107,28 @@ struct GameView: View {
             if case .digit = command { Haptics.tap() }
         }
         #if !os(tvOS)
+        // On tvOS a toolbar is its own focus container outside the board's
+        // view tree, so focus climbed into it and could not get back. The
+        // controls live in the digit chooser there instead.
         .toolbar { toolbarContent }
+        #endif
+        #if os(macOS)
+        // The menu bar's Edit › Undo and Game menu act on the front window.
+        .focusedSceneValue(\.undoAction,
+                           BoardAction(enabled: game.phase == .playing && game.canUndo) {
+                               game.undo()
+                           })
+        .focusedSceneValue(\.hintAction,
+                           BoardAction(enabled: game.phase == .playing) { requestHint() })
+        .focusedSceneValue(\.notesAction,
+                           BoardAction(enabled: game.phase == .playing, isOn: game.notesMode) {
+                               game.notesMode.toggle()
+                           })
+        .focusedSceneValue(\.pauseAction,
+                           BoardAction(enabled: game.phase == .playing || game.phase == .paused,
+                                       isOn: game.phase == .paused) {
+                               game.phase == .paused ? game.resume() : game.pause()
+                           })
         #endif
         .task(id: game.phase) {
             guard game.phase == .playing else { return }
@@ -262,36 +288,6 @@ struct GameView: View {
         legacyLayout
         #endif
     }
-
-    /// Hint and the overflow menu, in the content rather than the toolbar.
-    ///
-    /// On tvOS a toolbar is its own focus container, sitting outside the view
-    /// tree the board lives in. Focus could climb into it and then had no way
-    /// back down: `focusSection` on the board did not help, because the two are
-    /// not in the same focus space to begin with. Rendering the controls as
-    /// ordinary buttons in the same stack as the board makes up and down mean
-    /// what they look like they mean.
-    #if os(tvOS)
-    private var tvControls: some View {
-        HStack(spacing: 12) {
-            Button { requestHint() } label: {
-                Label("Hint", systemImage: "lightbulb")
-            }
-            .accessibilityLabel("Hint")
-            .disabled(game.phase != .playing)
-            Button { game.fillAutoNotes() } label: {
-                Label("Auto notes", systemImage: "pencil.circle")
-            }
-            Button {
-                game.phase == .paused ? game.resume() : game.pause()
-            } label: {
-                Label(game.phase == .paused ? "Resume" : "Pause",
-                      systemImage: game.phase == .paused ? "play" : "pause")
-            }
-        }
-        .buttonStyle(.kakuro)
-    }
-    #endif
 
     private var legacyLayout: some View {
         GeometryReader { proxy in
@@ -691,7 +687,7 @@ struct GameView: View {
                 Text("Done")
                     .font(.headline)
                     .foregroundStyle(Theme.paper)
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: max(50, Metrics.minTarget))
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.indigo))
             }
             .buttonStyle(.kakuro)
@@ -725,8 +721,14 @@ struct GameView: View {
                         .background(Capsule().fill(Theme.indigo))
                 }
                 .buttonStyle(.kakuro)
+                #if os(tvOS)
+                .focused($resumeFocused)
+                #endif
             }
         }
+        #if os(tvOS)
+        .onAppear { resumeFocused = true }
+        #endif
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
