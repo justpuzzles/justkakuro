@@ -87,6 +87,12 @@ struct HomeView: View {
                 // dead space under the tiles.
                 .frame(minHeight: proxy.size.height)
             }
+            #if os(tvOS)
+            // Greet the remote on the game the player is most likely back
+            // for: the one they left, else today's Daily.
+            .defaultFocus($homeFocus,
+                          progress.savedGame(.standard) != nil ? .resume : .daily)
+            #endif
             }
         }
         // Home draws its own title, so the bar would only add a second one.
@@ -199,8 +205,8 @@ struct HomeView: View {
                 }
                 Spacer()
                 Image(systemName: "arrow.right")
-                    // Doubled on tvOS with the other glyphs (Metrics.glyph).
-                    .scaledFont(18 * Metrics.glyph / 13, weight: .medium)
+                    // Doubled on tvOS by scaledFont (Metrics.typeScale).
+                    .scaledFont(18, weight: .medium)
                     .foregroundStyle(Theme.indigo)
                     .accessibilityHidden(true)
             }
@@ -246,7 +252,7 @@ struct HomeView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: Metrics.glyph, weight: .semibold))
                     .foregroundStyle(Theme.inkSoft)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: Metrics.minTarget, minHeight: Metrics.minTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.kakuro)
@@ -348,7 +354,7 @@ struct HomeView: View {
                 Text("Play")
                     .font(.headline)
                     .foregroundStyle(Theme.paper)
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: max(50, Metrics.minTarget))
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.indigo))
             }
             .buttonStyle(.kakuro)

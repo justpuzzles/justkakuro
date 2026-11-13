@@ -49,7 +49,7 @@ struct NumberPadView: View {
             Text("\(digit)")
                 .font(Theme.digitFont(size: 24))
                 .foregroundStyle(game.highlightedDigit == digit ? Theme.paper : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target(52))
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(game.highlightedDigit == digit ? Theme.indigo : Theme.surface)
@@ -71,7 +71,7 @@ struct NumberPadView: View {
                 .scaledFont(20, weight: .medium, relativeTo: .title3)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .foregroundStyle(active ? Theme.paper : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target(52))
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(active ? Theme.indigo : Theme.surface)
@@ -88,7 +88,7 @@ struct NumberPadView: View {
             Label(label, systemImage: symbol)
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundStyle(enabled ? Theme.ink : Theme.inkSoft)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target(44))
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(Theme.surface)

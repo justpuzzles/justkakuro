@@ -93,12 +93,12 @@ struct LearnMenuView: View {
         ZStack {
             Circle()
                 .fill(state == .learned && !paywalled ? Theme.complete.opacity(0.18) : Theme.indigoWash)
-                .frame(width: 38, height: 38)
+                .frame(width: Metrics.scaled(38), height: Metrics.scaled(38))
             Image(systemName: paywalled ? "lock.fill"
                   : isRules ? "book"
                   : state == .learned ? "checkmark"
                   : state == .locked ? "lock" : "circle.dashed")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: Metrics.scaled(15), weight: .semibold))
                 .foregroundStyle(state == .learned && !paywalled ? Theme.complete : Theme.indigo)
         }
         .accessibilityHidden(true)

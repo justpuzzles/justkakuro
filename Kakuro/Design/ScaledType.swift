@@ -4,14 +4,15 @@ import SwiftUI
 ///
 /// `Font.system(size:)` ignores the user's text size. Counters, times and
 /// combination digits were drawn that way; `@ScaledMetric` scales the size
-/// with the text style it sits next to.
+/// with the text style it sits next to. tvOS has no Dynamic Type, so there
+/// the size is grown by `Metrics.typeScale` instead.
 private struct ScaledSystemFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
     let weight: Font.Weight
     let design: Font.Design
 
     init(size: CGFloat, weight: Font.Weight, design: Font.Design, relativeTo style: Font.TextStyle) {
-        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        _size = ScaledMetric(wrappedValue: Metrics.scaled(size), relativeTo: style)
         self.weight = weight
         self.design = design
     }

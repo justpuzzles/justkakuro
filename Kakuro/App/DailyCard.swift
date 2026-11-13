@@ -8,9 +8,10 @@ struct DailyCard: View {
     let onPlay: () -> Void
     @Environment(ProgressStore.self) private var progress
 
-    /// The badge, arrow and seal are fixed sizes tuned for a phone; on tvOS
-    /// they scale with `Metrics.glyph` so they read from the sofa.
-    private let k = Metrics.glyph / 13
+    /// The seal is a fixed size tuned for a phone; on tvOS it scales with
+    /// `Metrics.typeScale` so it reads from the sofa. `scaledFont` applies the
+    /// same factor itself, so its sizes are given unscaled.
+    private let k = Metrics.typeScale
 
     private var spec: (size: BoardSize, difficulty: Difficulty) {
         DailySeed.spec(for: today)
@@ -55,14 +56,14 @@ struct DailyCard: View {
         HStack(spacing: 6) {
             if streak > 0 {
                 Image(systemName: "flame.fill")
-                    .scaledFont(17 * k, weight: .semibold)
+                    .scaledFont(17, weight: .semibold)
                     .foregroundStyle(Theme.indigo)
                 Text("\(streak)")
-                    .scaledDigitFont(18 * k)
+                    .scaledDigitFont(18)
                     .foregroundStyle(Theme.ink)
             }
             Image(systemName: "arrow.right")
-                .scaledFont(18 * k, weight: .medium)
+                .scaledFont(18, weight: .medium)
                 .foregroundStyle(Theme.indigo)
         }
     }
@@ -72,7 +73,7 @@ struct DailyCard: View {
     private func doneSeal(_ time: TimeInterval) -> some View {
         HStack(spacing: 10) {
             Text(TimeFormatting.clock(time))
-                .scaledDigitFont(16 * k)
+                .scaledDigitFont(16)
                 .foregroundStyle(Theme.inkSoft)
             ZStack {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)

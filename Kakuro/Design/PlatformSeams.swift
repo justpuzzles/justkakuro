@@ -35,6 +35,32 @@ nonisolated enum Metrics {
     static let wordmark: [CGFloat] = [44, 38, 32]
     static let stretchesSegments = true
     #endif
+
+    /// Fixed type sizes (`scaledFont`, badges) grow by this on tvOS. A
+    /// television has no Dynamic Type, so `@ScaledMetric` never grows there,
+    /// and a 15pt badge glyph is unreadable from a sofa. Two, the same step
+    /// `glyph` takes (13 to 26), so the screens that already doubled by hand
+    /// read the same.
+    #if os(tvOS)
+    static let typeScale: CGFloat = 2
+    #else
+    static let typeScale: CGFloat = 1
+    #endif
+
+    /// The smallest control: 60pt for look-and-pinch on Vision Pro, where a
+    /// 44pt key is hard to hold a gaze on, and 44pt elsewhere.
+    #if os(visionOS)
+    static let minTarget: CGFloat = 60
+    #else
+    static let minTarget: CGFloat = 44
+    #endif
+
+    /// A fixed size, grown on a television.
+    static func scaled(_ size: CGFloat) -> CGFloat { size * typeScale }
+
+    /// A control's minimum size: grown on a television and never under the
+    /// platform's minimum target.
+    static func target(_ size: CGFloat) -> CGFloat { max(size * typeScale, minTarget) }
 }
 
 /// The app's button style everywhere.
@@ -159,7 +185,7 @@ struct SheetCloseButton: View {
                 .foregroundStyle(Theme.inkSoft)
                 .padding(Metrics.glyph * 0.75)
                 .background(Circle().fill(Theme.surface))
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: Metrics.minTarget, minHeight: Metrics.minTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.kakuro)
