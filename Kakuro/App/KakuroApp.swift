@@ -71,6 +71,7 @@ struct KakuroApp: App {
         #if os(macOS)
         .defaultSize(width: 720, height: 820)
         .windowResizability(.contentMinSize)
+        .commands { GameCommands() }
         #endif
         #if os(visionOS)
         // A visionOS window opens very wide by default, which left the 560pt
@@ -78,8 +79,9 @@ struct KakuroApp: App {
         // margins either side. Sized to the content instead, so the window is
         // the app rather than a backdrop for it. Taller than wide keeps the
         // stacked board-over-keypad arrangement, which suits a window you look
-        // at head-on.
-        .defaultSize(width: 760, height: 900)
+        // at head-on. 1000 tall because the keys are 60pt gaze targets there,
+        // and at 900 the keypad pushed the board down to a small square.
+        .defaultSize(width: 760, height: 1000)
         #endif
     }
 }

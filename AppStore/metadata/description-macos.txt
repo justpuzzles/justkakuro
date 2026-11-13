@@ -8,7 +8,7 @@ When you get stuck in a real game, the hint button names the technique that appl
 
 Practice drills let you rehearse one technique at a time. Mastery counts only the deductions you worked out yourself, so the progress path reflects what you can actually do.
 
-On the Mac you can play the whole thing from the keyboard. Arrow keys move between cells, the number row enters digits, N switches to pencil marks, and Backspace clears a cell. The board and the keypad resize with the window.
+On the Mac a puzzle plays from the keyboard. Arrow keys move between cells, the number row enters digits, N switches to pencil marks, Backspace clears a cell, Command-Z undoes and Shift-Command-H asks for a hint. The board and the keypad resize with the window.
 
 Every puzzle has exactly one solution, and every puzzle can be finished by reasoning alone. The app proves both before a board ever reaches you. You are never asked to guess.
 
