@@ -174,9 +174,13 @@ struct SettingsView: View {
                     toggleRow("Auto notes on new puzzles",
                               subtitle: "Fill pencil marks with basic candidates automatically",
                               isOn: $progress.settings.autoNotes)
+                    // Haptics are iPhone-only (see `Haptics`): elsewhere the
+                    // switch would do nothing at all.
+                    #if os(iOS)
                     toggleRow("Haptics",
                               subtitle: "Gentle feedback on entries and completions",
                               isOn: $progress.settings.hapticsEnabled)
+                    #endif
                     toggleRow("Show errors",
                               subtitle: "Point out contradictions when you ask for a hint",
                               isOn: $progress.settings.showErrors)
@@ -194,6 +198,7 @@ struct SettingsView: View {
                               subtitle: restoreSubtitle) {
                         Task { await entitlements.restore() }
                     }
+                    privacyRow
                 }
                 .padding(20)
                 .frame(maxWidth: Metrics.column)
@@ -205,6 +210,42 @@ struct SettingsView: View {
         .onChange(of: progress.settings.hapticsEnabled) { _, enabled in
             Haptics.enabled = enabled
         }
+    }
+
+    /// Guideline 5.1.1(i): the policy is reachable inside the app.
+    static let privacyAddress = "kaikunze.de/justkakuro/justkakuro-privacy.html"
+
+    /// A link everywhere a browser opens. A television has no browser, so
+    /// there the address is shown as text, focusable so the remote can
+    /// scroll down to it.
+    @ViewBuilder
+    private var privacyRow: some View {
+        #if os(tvOS)
+        PrivacyAddressRow(address: Self.privacyAddress)
+        #else
+        if let url = URL(string: "https://" + Self.privacyAddress) {
+            Link(destination: url) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Privacy policy")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.indigo)
+                        Text("What the app keeps, and where")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.inkSoft)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: Metrics.glyph, weight: .medium))
+                        .foregroundStyle(Theme.inkSoft)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+            }
+            .buttonStyle(.kakuro)
+        }
+        #endif
     }
 
     /// Says which of restoring, restored, found-nothing and failed happened.
@@ -260,3 +301,32 @@ struct SettingsView: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
     }
 }
+
+#if os(tvOS)
+/// The privacy address as a row the remote can land on. Focus is drawn the
+/// way `KakuroButtonStyle` draws it, so the row reads as part of the list.
+private struct PrivacyAddressRow: View {
+    let address: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Privacy policy")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.ink)
+            Text(address)
+                .font(.footnote)
+                .foregroundStyle(Theme.inkSoft)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+        .brightness(focused ? 0.18 : 0)
+        .shadow(color: .black.opacity(focused ? 0.55 : 0), radius: focused ? 20 : 0, y: focused ? 8 : 0)
+        .animation(Motion.selection, value: focused)
+        .focusable()
+        .focused($focused)
+        .accessibilityElement(children: .combine)
+    }
+}
+#endif
