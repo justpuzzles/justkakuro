@@ -1,6 +1,6 @@
 # Just Kakuro 1.2: submission runbook
 
-State on 2026-11-13: **staged on all four platforms, not submitted.** Built from
+State on 2026-11-13: **SUBMITTED on all four platforms** (21:09 UTC, WAITING_FOR_REVIEW, release after approval). Built from
 branch `platform-audit` (main + the Mac/TV/Vision audit fixes), 1.2 (10).
 
 | Platform | 1.2 version id | Build 10 id | Draft review submission |
@@ -10,8 +10,7 @@ branch `platform-audit` (main + the Mac/TV/Vision audit fixes), 1.2 (10).
 | tvOS | `b04b3e31-9865-41f5-9617-3c25db56b2d1` | `4a82cf60-1f7e-475d-9485-43b554b71fa4` | `46582735-ded7-4b86-8d9b-274b2e28ffd7` |
 | visionOS | `0daf74a8-a6df-4e40-87fd-f7517a6a588f` | `e1cdeb33-9132-4c5b-853c-c055c3e5e90e` | `1c9c17dd-0a3d-496a-a45e-d9c11ecc4978` |
 
-All four drafts and versions read `READY_FOR_REVIEW` (Apple's readiness check
-passed). Release type `AFTER_APPROVAL`.
+All four passed Apple's readiness check and were submitted 2026-11-13. Release type `AFTER_APPROVAL`.
 
 ## Done
 - Versions created by API, copyright 2026 Kai Kunze; ASC carried description,
@@ -27,6 +26,5 @@ passed). Release type `AFTER_APPROVAL`.
 - The IAP `de.kaikunze.kakuro.full` is APPROVED; it does not need to ride along.
 
 ## Left for Kai
-1. Submit each draft (web, or `PATCH reviewSubmissions/<id>`
-   `{"attributes":{"submitted":true}}`).
+1. ~~Submit each draft~~ done 2026-11-13.
 2. After approval: merge `platform-audit` into `main` and push.
