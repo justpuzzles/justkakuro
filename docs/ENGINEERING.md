@@ -56,6 +56,7 @@ One non-consumable, `de.kaikunze.kakuro.full`, $4.99. No ads, no subscription. A
 - **Gate the mastery display, not `MasteryTracker` itself.** It keeps recording for free players; showing an empty progress path to someone who just paid would punish the purchase.
 - **Withholding a hint must not call `mastery.recordHint`** — that would silently damage the player's progress path for a hint they never saw. `HintPolicy` defaults to `.full` so existing `HintEngineTests` call sites are untouched.
 - Paywalled rows stay **tappable** (they present the paywall); only mastery-locked rows are `.disabled`. A dead row neither teaches nor sells.
+- **Settings always has a buy button until everything is owned**, directly above Restore ("Unlock everything" here; per item in apps that sell several). The purchase must never sit only behind locked features: App Review rejected Shikaku visionOS 1.2 under 2.1(b) because the reviewer opened Settings, found only Restore and could not locate the in-app purchase (2026-11-14). The review notes also name an exact tap path to the purchase sheet for every platform.
 - Simulator testing: `StoreKit/Kakuro.storekit`, wired via the **shared** scheme at `Kakuro.xcodeproj/xcshareddata/xcschemes/Kakuro.xcscheme` (`<StoreKitConfigurationFileReference>`). Keep the config outside `Kakuro/` — the synchronized root group would otherwise ship it inside the app bundle. Note the scheme's `<TestAction>` must not contain an empty `<TestPlans>` element; that makes xcodebuild report "not configured for the test action".
 
 ## Conventions
