@@ -13,10 +13,12 @@ struct GameView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS) || os(visionOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     @State private var hint: Hint?
     @State private var hintEngine = HintEngine()
-    @State private var tappedClue: ClueSelection?
     @State private var sweep: [GridPosition: Int] = [:]
     @State private var showWinSheet = false
     /// The clue sweep, set once on the solving move.
@@ -192,6 +194,7 @@ struct GameView: View {
             }
             game.selected = game.puzzle.whitePositions.first { game.board.entry(at: $0) == nil }
         }
+        .onAppear { ScreenshotScene.current?.stage(game) }
         #endif
         .onDisappear {
             winSequence?.cancel()
@@ -213,7 +216,11 @@ struct GameView: View {
                 dismiss()
             }
         }) { winSheet }
-        .sheet(item: $tappedClue) { selection in
+        // Compact windows only; a regular one shows the same combinations
+        // inline (`CombinationPanel`). Driven from the game, so folding or
+        // unfolding an iPhone Duo with a clue open moves it between the two
+        // instead of dropping it.
+        .sheet(item: combinationSheet) { selection in
             CombinationSheet(selection: selection) { game.remainingCombinations(for: $0) }
         }
         .safeAreaInset(edge: .bottom) {
@@ -289,49 +296,113 @@ struct GameView: View {
         #endif
     }
 
+    /// Combinations inline in a regular-width window, in a sheet otherwise.
+    private var inlineCombinations: Bool {
+        #if os(iOS) || os(visionOS)
+        horizontalSizeClass == .regular
+        #elseif os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    private var combinationSheet: Binding<ClueSelection?> {
+        Binding {
+            guard !inlineCombinations, let clue = game.combinationClue else { return nil }
+            let runs = game.puzzle.runs.filter { $0.clueCell == clue }
+            return runs.isEmpty ? nil : ClueSelection(position: clue, runs: runs)
+        } set: { selection in
+            if selection == nil, !inlineCombinations { game.combinationClue = nil }
+        }
+    }
+
+    /// One view tree for every window shape, so the board keeps its identity
+    /// (and the cells their entrance state) when an iPhone Duo is opened,
+    /// closed or folded mid-game. Only the stack's axis, the frames and the
+    /// controls' arrangement change; see `GameLayout`.
     private var legacyLayout: some View {
         GeometryReader { proxy in
-            if proxy.size.width > proxy.size.height {
-                HStack(spacing: 32) {
-                    boardSection
-                    VStack(spacing: 20) {
-                        statusRow
-                        NumberPadView(game: game)
-                    }
-                    // The cap belongs to the whole column, not just the pad.
-                    // statusRow stretches to fill its width, so capping only the
-                    // pad left the column expanding and pushed the keypad away
-                    // from the board with the difficulty and timer strung out
-                    // across the gap.
-                    .frame(maxWidth: 420)
-                }
-                // Centred on both axes: a GeometryReader aligns its content
-                // top-leading, which left a Mac window with the board jammed
-                // into the top-left and the bottom half empty.
-                //
-                // The cap keeps the two halves together. Without it the pad
-                // column expands to fill whatever is left and the board and
-                // keypad drift to opposite edges of a wide window. 1120 is
-                // deliberate: minus the 420 pad and 32 spacing it leaves 668 for
-                // the board, which is just past what a small board can use at
-                // the 88pt cell cap, so the board reaches its own limit rather
-                // than being squeezed by this one.
-                .frame(maxWidth: 1120)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
+            let plan = GameLayout(size: proxy.size, fold: ActiveFold.read(proxy),
+                                  regular: inlineCombinations)
+            let stack = plan.isWide
+                ? AnyLayout(HStackLayout(spacing: plan.spacing))
+                : AnyLayout(VStackLayout(spacing: plan.spacing))
+            stack {
                 VStack(spacing: 12) {
-                    statusRow
-                    // Slack above and below so the board sits optically centred
-                    // in the space between status row and pad, rather than
-                    // hanging off the top with a dead gap under it.
-                    Spacer(minLength: 0)
+                    if plan.statusAboveBoard {
+                        statusRow
+                            .frame(maxWidth: plan.controlsWidth)
+                        // Slack above and below so the board sits optically
+                        // centred between status row and pad, rather than
+                        // hanging off the top with a dead gap under it.
+                        Spacer(minLength: 0)
+                    }
                     boardSection
-                    Spacer(minLength: 0)
-                    NumberPadView(game: game)
-                        .frame(maxWidth: Metrics.column)
-                        .frame(maxWidth: .infinity)
+                    if plan.statusAboveBoard { Spacer(minLength: 0) }
                 }
+                .frame(width: plan.boardRegion?.width, height: plan.boardRegion?.height)
+                .frame(maxWidth: plan.boardRegion == nil ? .infinity : nil,
+                       maxHeight: plan.boardRegion == nil ? .infinity : nil)
+
+                controls(plan)
             }
+            // Centred on both axes: a GeometryReader aligns its content
+            // top-leading, which left a Mac window with the board jammed
+            // into the top-left and the bottom half empty.
+            .frame(maxWidth: plan.maxWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// Everything that is not the board, for the plan's window.
+    @ViewBuilder
+    private func controls(_ plan: GameLayout) -> some View {
+        switch plan.controls {
+        case .pad:
+            NumberPadView(game: game)
+                .frame(maxWidth: Metrics.column)
+                .frame(maxWidth: .infinity)
+        case .stripAndPad(let statusFirst):
+            VStack(spacing: 12) {
+                if statusFirst {
+                    statusRow
+                    Spacer(minLength: 0).frame(maxHeight: 8)
+                }
+                CombinationPanel(game: game, style: .strip)
+                if statusFirst { Spacer(minLength: 0) }
+                NumberPadView(game: game, keyHeight: 54)
+            }
+            .frame(maxWidth: plan.controlsWidth)
+            .frame(maxWidth: .infinity, maxHeight: statusFirst ? .infinity : nil)
+        case .narrowColumn:
+            // The cap belongs to the whole column, not just the pad.
+            // statusRow stretches to fill its width, so capping only the
+            // pad left the column expanding and pushed the keypad away
+            // from the board with the difficulty and timer strung out
+            // across the gap.
+            VStack(spacing: 20) {
+                statusRow
+                NumberPadView(game: game)
+            }
+            .frame(maxWidth: 420)
+        case .sideColumn:
+            VStack(spacing: 16) {
+                statusRow
+                // The session card goes first when the column is short: the
+                // combinations are the reason the column exists.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: 16) {
+                        CombinationPanel(game: game, style: .card)
+                        SessionCard(game: game)
+                    }
+                    CombinationPanel(game: game, style: .card)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                NumberPadView(game: game, arrangement: .keypad, keyHeight: 62)
+            }
+            .frame(width: plan.columnWidth)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -400,11 +471,13 @@ struct GameView: View {
         switch game.puzzle.cells[pos.row][pos.col] {
         case .white:
             game.tap(pos)
+            // The panel follows the square from here on.
+            game.combinationClue = nil
         case .clue:
             // Tap a clue to see which digit sets still fit its run(s).
             let runs = game.puzzle.runs.filter { $0.clueCell == pos }
             guard !runs.isEmpty else { return }
-            tappedClue = ClueSelection(position: pos, runs: runs)
+            game.combinationClue = pos
             Haptics.note()
         case .block:
             break

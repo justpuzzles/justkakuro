@@ -19,6 +19,14 @@ final class KakuroGame {
     var notesMode = false
     /// Digit currently highlighted from the pad (dims impossible cells).
     var highlightedDigit: Int?
+    /// The clue the player tapped for its combinations, or nil.
+    ///
+    /// Held here rather than in the view because the same tap is shown two
+    /// ways: a sheet in a compact window and an inline panel in a regular one.
+    /// Opening or closing an iPhone Duo swaps one for the other mid-game, and
+    /// view state in either branch would be thrown away with it. Not saved:
+    /// a resumed game opens with nothing pinned.
+    var combinationClue: GridPosition?
 
     /// Board state immediately before the most recent move. Mastery tracking
     /// needs it to ask "would the solver have made this move?" — reconstructing
