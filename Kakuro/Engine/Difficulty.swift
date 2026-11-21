@@ -42,6 +42,12 @@ nonisolated enum DifficultyRater {
         case .hiddenSingle: 5
         case .combinationReduction: 12
         case .surplusDeficit: 25
+        // Never reached by generation (core-only), so these move no
+        // calibrated threshold. They only grade hand-authored boards.
+        case .innieOutie: 35
+        case .regionPair: 40
+        case .regionTotals: 45
+        case .twoChoices: 60
         }
     }
 

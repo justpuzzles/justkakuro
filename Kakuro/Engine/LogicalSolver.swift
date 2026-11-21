@@ -37,10 +37,13 @@ nonisolated struct LogicalSolver: Sendable {
 
     // MARK: - Full solve (generation / grading)
 
-    static func solve(_ puzzle: KakuroPuzzle) -> SolveResult {
+    /// `depth` is `.core` for generation and grading: every generated board,
+    /// daily and difficulty score is a function of the eight core techniques,
+    /// so adding advanced ones must never change what `.core` returns.
+    static func solve(_ puzzle: KakuroPuzzle, depth: SolverDepth = .core) -> SolveResult {
         var state = State(puzzle: puzzle)
         var trace: [TechniqueApplication] = []
-        while let step = nextStep(puzzle: puzzle, state: &state, apply: true) {
+        while let step = nextStep(puzzle: puzzle, state: &state, apply: true, depth: depth) {
             trace.append(step)
             if state.candidates.isEmpty { break }
         }
@@ -51,15 +54,20 @@ nonisolated struct LogicalSolver: Sendable {
     // MARK: - Next step (hints)
 
     /// Finds the next applicable technique for the player's board without mutating it.
-    static func nextStep(puzzle: KakuroPuzzle, board: BoardState) -> TechniqueApplication? {
+    /// Hints reach for the advanced techniques only when every core one stalls,
+    /// which on a generated board never happens: those are core-solvable by
+    /// construction. They matter on lesson and drill boards built to need them.
+    static func nextStep(puzzle: KakuroPuzzle, board: BoardState,
+                         depth: SolverDepth = .advanced) -> TechniqueApplication? {
         var state = State(puzzle: puzzle, board: board)
-        return nextStep(puzzle: puzzle, state: &state, apply: false)
+        return nextStep(puzzle: puzzle, state: &state, apply: false, depth: depth)
     }
 
     /// Core dispatch: tries techniques in curriculum order, returns the first
     /// that makes progress. When `apply` is true the step is applied to `state`.
-    static func nextStep(puzzle: KakuroPuzzle, state: inout State, apply: Bool) -> TechniqueApplication? {
-        let detectors: [(inout State) -> TechniqueApplication?] = [
+    static func nextStep(puzzle: KakuroPuzzle, state: inout State, apply: Bool,
+                         depth: SolverDepth = .core) -> TechniqueApplication? {
+        var detectors: [(inout State) -> TechniqueApplication?] = [
             { detectDuplicateInRun(puzzle: puzzle, state: &$0) },
             { detectMagicBlock(puzzle: puzzle, state: &$0) },
             { detectCrossReference(puzzle: puzzle, state: &$0) },
@@ -69,6 +77,14 @@ nonisolated struct LogicalSolver: Sendable {
             { detectCombinationReduction(puzzle: puzzle, state: &$0) },
             { detectSurplusDeficit(puzzle: puzzle, state: &$0) },
         ]
+        if depth == .advanced {
+            detectors += [
+                { detectInnieOutie(puzzle: puzzle, state: &$0) },
+                { detectRegionPair(puzzle: puzzle, state: &$0) },
+                { detectRegionTotals(puzzle: puzzle, state: &$0) },
+                { detectTwoChoices(puzzle: puzzle, state: &$0) },
+            ]
+        }
         for detector in detectors {
             var probe = state
             if let step = detector(&probe) {
@@ -109,14 +125,14 @@ nonisolated struct LogicalSolver: Sendable {
 
     // MARK: - Helpers
 
-    private static func usedDigits(in run: Run, state: State) -> UInt16 {
+    static func usedDigits(in run: Run, state: State) -> UInt16 {
         run.cells.reduce(UInt16(0)) { mask, pos in
             if let d = state.entries[pos] { return mask | DigitSet.mask(d) }
             return mask
         }
     }
 
-    private static func openCells(in run: Run, state: State) -> [GridPosition] {
+    static func openCells(in run: Run, state: State) -> [GridPosition] {
         run.cells.filter { state.entries[$0] == nil }
     }
 
