@@ -19,7 +19,7 @@ Swift 6 and SwiftUI, iOS 18 and later. No third-party dependencies.
 | `Kakuro/Teaching/` | Lessons, the hint engine, practice drills, mastery tracking. |
 | `Kakuro/Store/` | The one-time unlock. StoreKit 2 behind a protocol seam. |
 | `Kakuro/Persistence/` | Settings, stats, best times and the saved game. |
-| `KakuroTests/` | 108 tests. |
+| `KakuroTests/` | 202 unit tests (`KakuroUITests/` holds the UI tests and accessibility audits). |
 | `docs/ENGINEERING.md` | Architecture, invariants, and the mistakes already made once. |
 
 ## Two things worth knowing about the engine
@@ -31,7 +31,14 @@ that fails either test is never returned. Random Kakuro fills are almost never
 unique, so uniqueness comes from a repair loop that finds where two solutions
 differ and mutates that cell toward tighter sums.
 
-**Three of the eight techniques never appear in a solver trace.** No Repeats,
+**Four advanced techniques sit outside generation on purpose.** Innies &
+Outies, Pair Arithmetic, Region Totals and Two Choices (1.3) run only after the
+eight core techniques stall, and the generator never asks for them, so they
+cannot change a generated board or a Daily. Their lesson and drill boards came
+from a bench search for unique boards the core can't finish and exactly one
+advanced technique opens. `docs/ENGINEERING.md` has the measurements.
+
+**Three of the eight core techniques never appear in a solver trace.** No Repeats,
 Only Place and Sum Arithmetic are always reached first by a cheaper detector, so
 searching for a board that exercises them cannot succeed at any size or
 difficulty. Their practice drills use hand-authored boards instead. There is a

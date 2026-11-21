@@ -1,0 +1,10 @@
+Four advanced lessons, for the boards where the basics stop working.
+
+Innies & Outies: compare a block's across clues with its down clues, and the cell that sticks out is the difference.
+Pair Arithmetic: when that arithmetic leaves two cells, their total is a clue of its own.
+Region Totals: three or four cells left over still have a fixed total, and pairing up what you know settles the rest.
+Two Choices: on a cell with two candidates, try one, follow only the forced moves, and prove which one breaks a run.
+
+Each lesson starts on a small board exactly where the basics stall, with your notes filled in, and each technique has three practice drills. Hints now teach these steps too.
+
+If you finished the old curriculum, the first advanced lesson is already open.

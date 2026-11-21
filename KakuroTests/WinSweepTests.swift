@@ -45,5 +45,7 @@ struct WinSweepTests {
         let profile: [Technique: Int] = [.magicBlock: 3, .crossReference: 1, .nakedSingle: 0]
         #expect(WinSummary.techniquesLine(profile: profile) == "2 of 8 techniques used")
         #expect(WinSummary.techniquesLine(profile: [:]) == nil)
+        // The advanced four count only on a board that used one (a drill).
+        #expect(WinSummary.techniquesLine(profile: [.magicBlock: 2, .innieOutie: 1]) == "2 of 12 techniques used")
     }
 }

@@ -10,7 +10,7 @@ Just Kakuro is an iPhone/iPad puzzle game (iOS 18+) that teaches players how to 
 White cells form horizontal/vertical runs. Each run's clue (diagonal-split clue cell: top-right = across, bottom-left = down) is the sum of its digits. Digits 1–9 only; no digit repeats within a run. Exactly one solution per puzzle.
 
 ### Technique curriculum (order = source of truth)
-`Technique` enum: duplicateInRun → magicBlock → crossReference → minMaxBounds → nakedSingle → hiddenSingle → combinationReduction → surplusDeficit. This order drives the solver loop, difficulty grading, hint escalation, tutorial sequence, and practice menu.
+`Technique` enum: duplicateInRun → magicBlock → crossReference → minMaxBounds → nakedSingle → hiddenSingle → combinationReduction → surplusDeficit, then (1.3, advanced) innieOutie → regionPair → regionTotals → twoChoices. This order drives the solver loop, difficulty grading, hint escalation, tutorial sequence, and practice menu. See "Advanced techniques (1.3)" for why the last four never touch generation.
 
 ## Build & Test
 
@@ -247,6 +247,55 @@ it starts failing, detector precedence changed and these could go back to being
 searched. Everything else uses `Options.accepts`, a predicate checked against the
 solve histogram inside the search, which replaced 24 generate-and-discard rounds
 with one filtered search (measured 0.004–0.115s, from up to 1.23s).
+
+## Advanced techniques (1.3): never in generation
+
+Innies & Outies, Pair Arithmetic, Region Totals and Two Choices live in
+`Engine/AdvancedTechniques.swift`, appended to `Technique` (raw values 8-11:
+mastery records persist raw values, so never insert before them).
+
+- **`SolverDepth` keeps them out of generation.** `LogicalSolver.solve` defaults
+  to `.core`, and every generator call site uses it, so generated boards, the
+  dailies, `DifficultyRater` scores and the golden board are byte-identical to
+  1.2. Had they joined the core loop, boards the core used to reject would
+  start passing `logical.solved`, and the seeded stream would ship different
+  boards for every past and future daily. `generatedBoardsNeverUseAdvancedTechniques`
+  and `advancedDepthMatchesCoreOnGeneratedBoards` pin this.
+- **Hints use `.advanced`** (`nextStep(puzzle:board:)` defaults to it), but the
+  advanced detectors run only after all eight core ones return nil. On a
+  generated board that never happens, since those are core-solvable by
+  construction. So the advanced techniques reach players through the four
+  baked lessons and twelve baked drills, and through hints on those boards.
+  An "Expert" difficulty that *requires* them is the next step, and it is a
+  generation change: new band, new calibration, never on the daily schedule.
+- **Every detector is sound against the candidates it is given.** Regions are
+  connected groups of up to three same-direction runs (`maxRegionRuns`);
+  sum(crossing clues) − sum(region clues) = sum(outies) − sum(innies). One open
+  cell is Innies & Outies, two is Pair Arithmetic (cells sharing a run must
+  differ), three or four is Region Totals (exact enumeration). Two Choices
+  assumes one digit of a two-candidate cell, follows at most
+  `maxChainLength` (8) core steps, and needs a broken run (repeat, wrong full
+  total, empty cell, no combination left); it takes the shortest chain on the board.
+  `advancedStepsAreSound` checks every shipped advanced board; the bench below
+  found no unsound step over ~380 stalled boards.
+- **Coverage, measured** (bare-swiftc bench over seeded random fills repaired
+  to uniqueness): 11% of unique small boards (337 of 3070) and 25% of medium
+  (47 of 187) stall the core. The four techniques finish 95% and 91% of
+  those. First advanced step on small: Pair Arithmetic 170, Innies & Outies 102,
+  Region Totals 45, Two Choices 11.
+- **Lesson and drill boards came from a search, not by hand.** Lessons: tiny
+  random shapes (3x4 to 4x5 interiors) filtered for unique, core-stalled and
+  exactly one advanced technique. Drills: the three smallest bench boards
+  (12-14 cells) per technique. Each lesson starts from
+  `TutorialPuzzles.basicsStall`, the core's fixpoint shown as notes, so the copy
+  can say "your notes show 2 or 4". The `...LessonFacts` tests pin every number
+  the copy quotes; change a board and they fail before the copy lies.
+- **Mastery:** `unlockEarnedSuccessors` runs on load, so a 1.2 player who
+  finished Sum Arithmetic finds Innies & Outies open. A 1.3 save read by 1.2
+  would fail to decode its mastery dictionary (unknown raw values) and fall
+  back to the fresh state; a downgrade costs mastery progress, nothing else.
+- **Gating is unchanged:** lessons past Magic Blocks and all drills are in the
+  unlock, so the advanced four are paid. The paywall pitch says "ten more lessons".
 
 ## The privacy manifest key is NSPrivacyAccessedAPITypeReasons
 

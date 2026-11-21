@@ -45,6 +45,14 @@ audit runs on iPhone; every change was built for all five platforms.
   `testBoard`. Filtered on that screen only, and only for numeric labels.
   Since 1.2 also on the hint screen (`testHint`), whose board is random: one
   run in four drew a clue the audit flagged the same way.
+- **`testBoard` is random too, and fails the same way** (seen 2026-11-21 on
+  the 1.2 code itself): Play generates a fresh board per launch, and one run in
+  three drew small-board clue numbers the audit flags on contrast. Not filtered
+  yet; a rerun passes. The honest fix is to pin `testBoard` to a seeded board.
+- **Contrast on a label the screen edge cuts off** (1.3, Stats). With twelve
+  techniques the path's last "Locked" row ends a few points below the screen,
+  and the audit measures the sliver against the home-indicator area. The same
+  label passes a row higher. Filtered for elements whose frame leaves the window.
 - **Mac: the Daily card must keep its Button's own element** (1.1). Wrapping
   it in `.accessibilityElement(children: .ignore)` dropped the press action
   on macOS, so AXPress (and VoiceOver) could not open the Daily while iOS,

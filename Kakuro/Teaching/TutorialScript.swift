@@ -28,6 +28,9 @@ struct TutorialLesson: Identifiable {
     /// Supplied when the caller already solved this board, so the engine does
     /// not repeat the work on the main actor while the screen is appearing.
     var techniqueProfile: [Technique: Int]?
+    /// Where the board starts. nil is empty; the advanced lessons start where
+    /// the basics stall, with those notes and digits filled in.
+    var startingBoard: BoardState?
 }
 
 /// Drives a lesson: exposes the current step, filters game input, advances
@@ -44,13 +47,15 @@ final class TutorialEngine {
 
     init(lesson: TutorialLesson) {
         self.lesson = lesson
-        let profile = lesson.techniqueProfile ?? LogicalSolver.solve(lesson.puzzle).histogram
+        let profile = lesson.techniqueProfile
+            ?? LogicalSolver.solve(lesson.puzzle, depth: .advanced).histogram
         let generated = GeneratedPuzzle(
             puzzle: lesson.puzzle,
             difficulty: .easy,
             techniqueProfile: profile
         )
         self.game = KakuroGame(puzzle: generated)
+        if let start = lesson.startingBoard { game.seed(start) }
     }
 
     var currentStep: TutorialStep? {

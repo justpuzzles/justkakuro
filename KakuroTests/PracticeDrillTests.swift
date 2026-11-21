@@ -15,7 +15,7 @@ import Testing
                                                             nodeLimit: 200_000)
             #expect(!counted.aborted, "\(technique) v\(variant): uniqueness check aborted")
             #expect(counted.count == 1, "\(technique) v\(variant) is not unique")
-            #expect(LogicalSolver.solve(drill.puzzle).solved,
+            #expect(LogicalSolver.solve(drill.puzzle, depth: .advanced).solved,
                     "\(technique) v\(variant) is not logically solvable")
         }
     }

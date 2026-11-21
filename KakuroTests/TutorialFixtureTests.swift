@@ -12,7 +12,7 @@ import Testing
             let lesson = await TutorialPuzzles.lesson(for: technique)
             let uniqueness = BacktrackingSolver.countSolutions(lesson.puzzle, limit: 2)
             #expect(uniqueness.count == 1, "\(lesson.id) board is not unique")
-            #expect(LogicalSolver.solve(lesson.puzzle).solved,
+            #expect(LogicalSolver.solve(lesson.puzzle, depth: .advanced).solved,
                     "\(lesson.id) board is not logically solvable")
         }
     }

@@ -23,7 +23,7 @@ nonisolated enum PaidFeature: String, CaseIterable, Sendable, Identifiable {
     var pitch: String {
         switch self {
         case .advancedLessons:
-            "Six more lessons: Cross Reference, High & Low, Last Candidate, Only Place, Combination Logic and Sum Arithmetic."
+            "Ten more lessons: Cross Reference, High & Low, Last Candidate, Only Place, Combination Logic and Sum Arithmetic, then the advanced four: Innies & Outies, Pair Arithmetic, Region Totals and Two Choices."
         case .practiceDrills:
             "Targeted drills for every technique, with mastery tracking that knows what you've actually earned unaided."
         case .teachingHints:
@@ -31,7 +31,7 @@ nonisolated enum PaidFeature: String, CaseIterable, Sendable, Identifiable {
         case .largeBoards:
             "The full-size puzzles, where the deeper techniques start to matter."
         case .stats:
-            "Best times, solve counts and your mastery path across all eight techniques."
+            "Best times, solve counts and your mastery path across all twelve techniques."
         }
     }
 }

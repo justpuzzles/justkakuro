@@ -13,7 +13,11 @@ struct LearnMenuView: View {
             Theme.paper.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 10) {
-                    ForEach(TutorialPuzzles.lessonInfos) { info in
+                    ForEach(TutorialPuzzles.lessonInfos.filter { !$0.isAdvanced }) { info in
+                        lessonRow(info)
+                    }
+                    AdvancedHeader(note: "For boards where the basics stall. Each lesson starts where they stop.")
+                    ForEach(TutorialPuzzles.lessonInfos.filter(\.isAdvanced)) { info in
                         lessonRow(info)
                     }
                 }
@@ -117,7 +121,11 @@ struct PracticeMenuView: View {
             Theme.paper.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 10) {
-                    ForEach(Technique.allCases) { technique in
+                    ForEach(Technique.core) { technique in
+                        row(technique)
+                    }
+                    AdvancedHeader(note: "Small boards the basics can't finish on their own.")
+                    ForEach(Technique.advanced) { technique in
                         row(technique)
                     }
                 }
@@ -189,5 +197,27 @@ struct PracticeMenuView: View {
         case .learned: return "Learned · \(record.drillsCompleted) drills"
         default: return "\(record.unaidedUses)/\(MasteryTracker.learnedThreshold) unaided applications"
         }
+    }
+}
+
+
+/// Section break before the advanced techniques in Learn and Practice.
+private struct AdvancedHeader: View {
+    let note: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Advanced")
+                .font(Theme.heading)
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 16)
+        .padding(.horizontal, 4)
     }
 }

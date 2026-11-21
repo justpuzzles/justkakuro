@@ -39,6 +39,12 @@ final class AccessibilityAuditTests: XCTestCase {
             if self.acceptClueNumberContrast, issue.auditType == .contrast,
                let label = issue.element?.label, !label.isEmpty, label.allSatisfy(\.isNumber) { return true }
             if self.acceptListFalsePositives, [.dynamicType, .textClipped].contains(issue.auditType) { return true }
+            // A label the screen edge cuts in half is measured on the sliver
+            // left over, against whatever sits under the home indicator. Seen
+            // on Stats once the technique path grew to twelve rows (1.3); the
+            // same label passes a row higher.
+            if issue.auditType == .contrast, let element = issue.element,
+               !self.app.windows.firstMatch.frame.contains(element.frame) { return true }
             return false
         }
     }

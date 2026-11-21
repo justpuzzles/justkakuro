@@ -54,8 +54,11 @@ nonisolated struct WinSweep: Equatable, Sendable {
 /// The win sheet's lead line: how much of the curriculum this board exercised.
 nonisolated enum WinSummary {
     static func techniquesLine(profile: [Technique: Int]) -> String? {
-        let used = profile.values.filter { $0 > 0 }.count
-        guard used > 0 else { return nil }
-        return "\(used) of \(Technique.allCases.count) techniques used"
+        let used = profile.filter { $0.value > 0 }
+        guard !used.isEmpty else { return nil }
+        // Generated boards never reach the advanced four (they are core-solvable
+        // by construction), so counting them would make every win read "of 12".
+        let pool = used.keys.contains(where: \.isAdvanced) ? Technique.allCases.count : Technique.core.count
+        return "\(used.count) of \(pool) techniques used"
     }
 }

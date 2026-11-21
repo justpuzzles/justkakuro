@@ -23,7 +23,14 @@ nonisolated enum PracticeDrills {
 
     /// Techniques whose drills are hand-authored because no search can produce
     /// them. Iterated by the tests, so this list cannot drift from the table.
+    ///
+    /// The advanced techniques are here too, for a different reason: generation
+    /// is core-only by design (so it cannot move a daily), so no searched board
+    /// ever needs them. Their boards come from a bench search for unique boards
+    /// the core stalls on and exactly one advanced technique reopens; each is
+    /// the smallest such board found.
     static let handAuthored: [Technique] = [.duplicateInRun, .hiddenSingle, .surplusDeficit]
+        + Technique.advanced
 
     /// Hand-authored drill boards. Each is machine-verified unique and logically
     /// solvable; each is also shaped so the technique is the natural way in.
@@ -63,6 +70,94 @@ nonisolated enum PracticeDrills {
               [nil, 1, 2, 3, 4],
               [nil, 2, 7, 8, 9]]]
 
+        // Advanced: three boards each, 12 to 14 cells. The core stalls on every
+        // one of them, and the named technique is the only advanced step the
+        // solve needs (PracticeDrillTests proves both).
+        case .innieOutie:
+            [
+             [[nil, nil, nil, nil, nil],
+              [nil, 7, 4, nil, nil],
+              [nil, 9, 3, nil, nil],
+              [nil, nil, 5, 3, nil],
+              [nil, nil, 1, 2, nil],
+              [nil, nil, nil, 5, 4],
+              [nil, nil, nil, 1, 3]],
+             [[nil, nil, nil, nil, nil, nil, nil],
+              [nil, 7, 5, nil, nil, nil, nil],
+              [nil, 8, 1, 2, nil, nil, nil],
+              [nil, nil, nil, 5, 8, nil, nil],
+              [nil, nil, nil, 1, 6, nil, nil],
+              [nil, nil, nil, nil, 2, 4, 1],
+              [nil, nil, nil, nil, nil, 3, 7]],
+             [[nil, nil, nil, nil, nil, nil, nil],
+              [nil, nil, nil, nil, nil, 1, 8],
+              [nil, nil, nil, nil, nil, 3, 4],
+              [nil, nil, nil, 1, 5, 2, nil],
+              [nil, nil, 4, 8, 3, nil, nil],
+              [nil, 1, 5, nil, nil, nil, nil],
+              [nil, 2, 3, nil, nil, nil, nil]],
+            ]
+
+        case .regionPair:
+            [
+             [[nil, nil, nil, nil, nil, nil, nil],
+              [nil, nil, nil, nil, nil, 2, 1],
+              [nil, nil, nil, 8, 4, 3, 7],
+              [nil, 4, 2, 6, 3, nil, nil],
+              [nil, 8, 9, nil, nil, nil, nil]],
+             [[nil, nil, nil, nil, nil],
+              [nil, 1, 9, nil, nil],
+              [nil, 3, 5, nil, nil],
+              [nil, nil, 8, 5, nil],
+              [nil, nil, 4, 3, nil],
+              [nil, nil, nil, 9, 8],
+              [nil, nil, nil, 4, 6]],
+             [[nil, nil, nil, nil, nil, nil, nil],
+              [nil, 8, 7, nil, nil, nil, nil],
+              [nil, 9, 4, 7, 5, nil, nil],
+              [nil, nil, nil, 2, 3, 6, 1],
+              [nil, nil, nil, nil, nil, 1, 3]],
+            ]
+
+        case .regionTotals:
+            [
+             [[nil, nil, nil, nil, nil],
+              [nil, 6, 3, 5, nil],
+              [nil, 7, 4, 9, nil],
+              [nil, nil, 1, 7, 3],
+              [nil, nil, 5, 8, 9]],
+             [[nil, nil, nil, nil, nil, nil, nil],
+              [nil, nil, nil, nil, 7, 9, 6],
+              [nil, nil, nil, 4, 8, 5, 3],
+              [nil, 6, 4, 5, 9, nil, nil],
+              [nil, 8, 9, 7, nil, nil, nil]],
+             [[nil, nil, nil, nil, nil],
+              [nil, nil, nil, 3, 1],
+              [nil, nil, nil, 2, 4],
+              [nil, nil, 2, 1, 5],
+              [nil, 2, 1, 9, nil],
+              [nil, 1, 5, nil, nil],
+              [nil, 3, 4, nil, nil]],
+            ]
+
+        case .twoChoices:
+            [
+             [[nil, nil, nil, nil, nil],
+              [nil, nil, nil, 7, 9],
+              [nil, 3, 2, 6, 1],
+              [nil, 6, 9, 8, 5],
+              [nil, 1, 3, nil, nil]],
+             [[nil, nil, nil, nil, nil],
+              [nil, nil, 9, 1, 3],
+              [nil, nil, 4, 2, 1],
+              [nil, 5, 2, 6, nil],
+              [nil, 2, 1, 3, nil]],
+             [[nil, nil, nil, nil, nil],
+              [nil, nil, 7, 9, 8],
+              [nil, nil, 8, 5, 6],
+              [nil, 1, 3, 6, nil],
+              [nil, 6, 9, 8, nil]],
+            ]
         default:
             []
         }
@@ -90,7 +185,9 @@ nonisolated enum PracticeDrills {
     }
 
     private static func graded(_ puzzle: KakuroPuzzle) -> GeneratedPuzzle {
-        let logical = LogicalSolver.solve(puzzle)
+        // Advanced depth: the advanced drills are not core-solvable by design.
+        // A core-solvable board grades identically at either depth.
+        let logical = LogicalSolver.solve(puzzle, depth: .advanced)
         let score = DifficultyRater.score(profile: logical.histogram, solved: logical.solved)
         return GeneratedPuzzle(
             puzzle: puzzle,

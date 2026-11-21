@@ -41,6 +41,10 @@ final class MasteryTracker {
         self.store = store
         if let saved = store?.loadMastery([Technique: Record].self) {
             records = saved
+            // 1.3 appended techniques. A player who finished the old curriculum
+            // has no record for them, so the first advanced lesson would sit
+            // locked behind a lesson they already completed.
+            if unlockEarnedSuccessors() { persist() }
         } else {
             // The first two techniques start available; the rest unlock in order.
             records[.duplicateInRun] = Record(state: .introduced)
@@ -154,6 +158,24 @@ final class MasteryTracker {
             rec.state = .introduced
             records[next] = rec
         }
+    }
+
+    /// Opens every technique whose predecessor's lesson is done or which is
+    /// learned. Idempotent; returns whether anything changed.
+    @discardableResult
+    func unlockEarnedSuccessors() -> Bool {
+        var changed = false
+        for technique in Technique.allCases.dropFirst() {
+            guard let previous = Technique(rawValue: technique.rawValue - 1) else { continue }
+            let earlier = record(for: previous)
+            guard earlier.lessonCompleted || earlier.state == .learned,
+                  record(for: technique).state == .locked else { continue }
+            var rec = record(for: technique)
+            rec.state = .introduced
+            records[technique] = rec
+            changed = true
+        }
+        return changed
     }
 
     private func persist() {

@@ -25,6 +25,14 @@ nonisolated enum TechniqueContent {
             "Play the remaining combinations against each other: a digit that appears in no workable arrangement can be crossed off."
         case .surplusDeficit:
             "Add up what's certain and subtract from the clue. When one cell is left, arithmetic hands you its digit."
+        case .innieOutie:
+            "A group of runs and the runs crossing it count almost the same cells. The difference between their clue totals belongs to the cell that sticks out."
+        case .regionPair:
+            "When the clue arithmetic leaves two cells, you know their total. Keep only the digits that have a partner in the other cell."
+        case .regionTotals:
+            "Three or four cells left over still have a fixed total. A digit the others can't balance is out."
+        case .twoChoices:
+            "A cell with two candidates: try one and follow only the forced moves. If a run breaks, the other digit is the answer."
         }
     }
 
@@ -47,6 +55,14 @@ nonisolated enum TechniqueContent {
             "When simple checks stall, line up the run's surviving combinations and try to arrange them against the crossing constraints. Digits that appear in no arrangement are gone, and runs often collapse entirely."
         case .surplusDeficit:
             "Totals are information. Sum the certain cells, subtract from the clue, and the remainder belongs to whatever is left. On tangled boards this arithmetic cracks cells no elimination can reach."
+        case .innieOutie:
+            "Pick a block of the board. Its across clues add up to the block's total, and so do its down clues, as long as both cover exactly the same cells. When one set covers an extra cell, that cell is the difference between the two totals. Experts call it an outie, or an innie when it sits inside and only one side covers it."
+        case .regionPair:
+            "The same block arithmetic often leaves two cells instead of one. You can't place them yet, but you know what they make together. If they must make 8 and share a run, 4+4 is out, and a digit with no partner on the other side goes too."
+        case .regionTotals:
+            "With three or four cells left over, the total still holds. Look at what the cells can be: when two of them are 2 and 3 in some order, they make 5 between them, and whatever they leave belongs to the third."
+        case .twoChoices:
+            "When nothing else works, find a cell with only two candidates and try one. Follow only moves you're forced into, a handful at most. If a run can't add up or a digit repeats, your guess was wrong and the other digit is right. It's not guessing if you can prove it."
         }
     }
 
@@ -71,6 +87,14 @@ nonisolated enum TechniqueContent {
             return "Compare the surviving combinations \(place). They agree on more than you'd think."
         case .surplusDeficit:
             return "Try the arithmetic \(place): the certain cells nearly settle the run."
+        case .innieOutie:
+            return "Compare the clues of a block \(place) with the clues crossing it. One cell sticks out."
+        case .regionPair:
+            return "Block arithmetic \(place) leaves two cells with a known total."
+        case .regionTotals:
+            return "Block arithmetic \(place) leaves a few cells with a known total. Some digits can't balance it."
+        case .twoChoices:
+            return "A cell \(place) has two candidates, and one of them breaks a run within a few moves."
         }
     }
 
@@ -110,7 +134,54 @@ nonisolated enum TechniqueContent {
                 return "Subtract the settled cells from the clue: the highlighted cell must be \(placement.digit)."
             }
             return rule(for: .surplusDeficit)
+        case .innieOutie:
+            let sums = regionSums(step, puzzle: puzzle)
+            if let placement = step.placements.first {
+                let sticksOut = step.explanation.outies.contains(placement.position)
+                let arithmetic = sums.adjusted
+                    ? "Count the digits already placed, and"
+                    : (sticksOut ? "\(sums.crossing) − \(sums.region) = \(placement.digit), so"
+                                 : "\(sums.region) − \(sums.crossing) = \(placement.digit), so")
+                return "The highlighted block's \(sums.regionWord) clues make \(sums.region); the \(sums.crossingWord) clues crossing it make \(sums.crossing). "
+                    + (sticksOut ? "Those also cover one cell outside the block. " : "Those miss one cell inside the block. ")
+                    + "\(arithmetic) that cell is \(placement.digit)."
+            }
+            return rule(for: .innieOutie)
+        case .regionPair, .regionTotals:
+            let sums = regionSums(step, puzzle: puzzle)
+            let open = step.explanation.outies.count + step.explanation.innies.count
+            let total = step.explanation.total ?? 0
+            let what: String
+            if step.explanation.innies.isEmpty {
+                what = "the \(open) cells sticking out make \(total) together"
+            } else if step.explanation.outies.isEmpty {
+                what = "the \(open) cells inside it make \(-total) together"
+            } else {
+                what = "the cells sticking out make \(total) more than the ones inside"
+            }
+            let digits = list(step.explanation.digits)
+            return "The block's \(sums.regionWord) clues make \(sums.region) and the \(sums.crossingWord) clues crossing it make \(sums.crossing), so \(what). \(digits) can't be part of that."
+        case .twoChoices:
+            let digits = step.explanation.digits
+            guard digits.count == 2 else { return rule(for: .twoChoices) }
+            let moves = step.explanation.chainLength ?? 0
+            let after = moves == 0 ? "straight away" : (moves == 1 ? "one forced move later" : "\(moves) forced moves later")
+            return "If the highlighted cell were \(digits[0]), \(after) the highlighted run couldn't be completed. So it isn't \(digits[0]): it's \(digits[1])."
         }
+    }
+
+    /// Clue totals for a region step: the block's own runs and the crossing runs.
+    private static func regionSums(_ step: TechniqueApplication, puzzle: KakuroPuzzle)
+        -> (region: Int, crossing: Int, regionWord: String, crossingWord: String, adjusted: Bool) {
+        let regionIDs = step.explanation.runIDs
+        let crossingIDs = step.involvedRuns.filter { !regionIDs.contains($0) }
+        let region = regionIDs.reduce(0) { $0 + puzzle.runs[$1].sum }
+        let crossing = crossingIDs.reduce(0) { $0 + puzzle.runs[$1].sum }
+        let across = regionIDs.first.map { puzzle.runs[$0].orientation == .across } ?? true
+        // `total` is the open cells' share; it differs from the clue difference
+        // when some of the cells sticking out are already placed.
+        let adjusted = step.explanation.total != crossing - region
+        return (region, crossing, across ? "across" : "down", across ? "down" : "across", adjusted)
     }
 
     static func resolution(for step: TechniqueApplication, puzzle: KakuroPuzzle) -> String {

@@ -68,6 +68,14 @@ final class KakuroGame {
         baseline = board
     }
 
+    /// Lessons only: start the board from a prepared state (the notes and
+    /// digits the basics reach on an advanced lesson board). Not a move, not
+    /// undoable, and part of the baseline.
+    func seed(_ state: BoardState) {
+        board = state
+        baseline = state
+    }
+
     /// True once the player has changed the board. A visit with no moves is
     /// never saved, so opening a board and backing out cannot replace the
     /// game waiting under Continue. With Auto notes on, a fresh board already

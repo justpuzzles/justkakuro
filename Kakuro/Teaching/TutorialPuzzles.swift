@@ -56,6 +56,81 @@ nonisolated enum TutorialPuzzles {
         ])
     }
 
+    // MARK: - Advanced boards (1.3)
+    //
+    // Found by a bench search over small random shapes: unique, the core
+    // techniques stall on them, and the named advanced technique is the only
+    // advanced step the solve needs. Each lesson starts from `basicsStall`, so
+    // the copy can talk about the notes the player sees. TutorialFixtureTests
+    // pins every fact the copy states.
+
+    /// Innies & Outies. The bottom-right square's across clues make 7 + 14 = 21;
+    /// its down clues make 12 + 14 = 26 and cover one more cell, above the
+    /// square, which is therefore 5.
+    ///   .    6↓  14↓  .    .
+    ///   7→   2   5    12↓  .
+    ///  18→   4   9    5    14↓
+    ///             7→  1    6
+    ///            14→  6    8
+    static var innieBoard: KakuroPuzzle {
+        KakuroBuilder.puzzle(fromSolutionGrid: [
+            [nil, nil, nil, nil, nil],
+            [nil, 2, 5, nil, nil],
+            [nil, 4, 9, 5, nil],
+            [nil, nil, nil, 1, 6],
+            [nil, nil, nil, 6, 8],
+        ])
+    }
+
+    /// Pair Arithmetic. 4 across is {1,3}; the down clues 5 and 7 through it
+    /// make 12, so the two cells under it make 8, and they share a run.
+    static var pairBoard: KakuroPuzzle {
+        KakuroBuilder.puzzle(fromSolutionGrid: [
+            [nil, nil, nil, nil, nil],
+            [nil, nil, nil, 3, 1],
+            [nil, 5, 1, 2, 6],
+            [nil, 6, 8, nil, nil],
+        ])
+    }
+
+    /// Region Totals. The 6 across at the bottom right and the down clues 6
+    /// and 7 through it leave three cells above it making 7; two of those are
+    /// {2,3} side by side, so the third is 2.
+    static var regionTotalsBoard: KakuroPuzzle {
+        KakuroBuilder.puzzle(fromSolutionGrid: [
+            [nil, nil, nil, nil, nil, nil],
+            [nil, 5, 1, 6, 2, nil],
+            [nil, 9, 8, 7, 3, 2],
+            [nil, nil, nil, nil, 1, 5],
+        ])
+    }
+
+    /// Two Choices. The top-right corner is 1 or 2. With 1 there, 7 across
+    /// and 3 down put 2s beside and below it, 25 across forces a 6, and 10 down
+    /// would need a second 2.
+    static var twoChoicesBoard: KakuroPuzzle {
+        KakuroBuilder.puzzle(fromSolutionGrid: [
+            [nil, nil, nil, nil, nil],
+            [nil, nil, 4, 1, 2],
+            [nil, 9, 8, 7, 1],
+            [nil, 1, 7, 2, nil],
+        ])
+    }
+
+    /// The board as the core techniques leave it: their digits placed, their
+    /// candidates as notes. Where an advanced lesson starts.
+    static func basicsStall(_ puzzle: KakuroPuzzle) -> BoardState {
+        var state = LogicalSolver.State(puzzle: puzzle)
+        while LogicalSolver.nextStep(puzzle: puzzle, state: &state, apply: true, depth: .core) != nil,
+              !state.candidates.isEmpty {}
+        var board = BoardState()
+        board.entries = state.entries
+        for (pos, cands) in state.candidates where cands != 0 {
+            board.notes[pos] = Set(DigitSet.digits(cands))
+        }
+        return board
+    }
+
     // MARK: - Lessons
 
     /// Cheap metadata for menus — building a full lesson may generate a board.
@@ -64,6 +139,7 @@ nonisolated enum TutorialPuzzles {
         let title: String
         let summary: String
         var id: String { technique.map { "t\($0.rawValue)" } ?? "rules" }
+        var isAdvanced: Bool { technique?.isAdvanced ?? false }
     }
 
     static var lessonInfos: [LessonInfo] {
@@ -79,6 +155,7 @@ nonisolated enum TutorialPuzzles {
     /// everything else pays for a drill search (see `generatedLesson`), so the
     /// early curriculum must stay on this list. `TutorialFixtureTests` iterates it.
     static let bakedTechniques: [Technique?] = [nil, .duplicateInRun, .magicBlock, .crossReference]
+        + Technique.advanced.map { $0 }
 
     /// The hand-authored lesson for a technique, or nil if it has none.
     @MainActor
@@ -88,6 +165,10 @@ nonisolated enum TutorialPuzzles {
         case .duplicateInRun: noRepeatLesson
         case .magicBlock: magicBlockLesson
         case .crossReference: crossReferenceLesson
+        case .innieOutie: innieLesson
+        case .regionPair: pairLesson
+        case .regionTotals: regionTotalsLesson
+        case .twoChoices: twoChoicesLesson
         default: nil
         }
     }
@@ -201,6 +282,108 @@ nonisolated enum TutorialPuzzles {
                 .solveFreely("Keep crossing clues until digits are forced. Solve the board, and lean on your notes."),
                 .celebrate("Cross-referencing turns two vague clues into one sharp fact. With magic blocks, it carries you through most easy puzzles."),
             ]
+        )
+    }
+
+    // MARK: - Advanced lessons
+
+    @MainActor
+    private static var innieLesson: TutorialLesson {
+        let square = [GridPosition(row: 3, col: 3), GridPosition(row: 3, col: 4),
+                      GridPosition(row: 4, col: 3), GridPosition(row: 4, col: 4)]
+        let outie = GridPosition(row: 2, col: 3)
+        return TutorialLesson(
+            id: "innies",
+            technique: .innieOutie,
+            title: Technique.innieOutie.displayName,
+            summary: "Two sets of clues, one block",
+            puzzle: innieBoard,
+            steps: [
+                .say(TechniqueContent.lesson(for: .innieOutie)),
+                .sayHighlighting("Your notes show where the basics stop. Look at the bottom-right square instead: its across clues, 7 and 14, make 21. That's what the four cells add up to.", square),
+                .sayHighlighting("Its down clues, 12 and 14, make 26. They cover the same four cells, plus one more sticking out above the square.", square + [outie]),
+                .requireEntry("Same four cells, two totals, so the cell sticking out makes up the difference: 26 − 21 = 5. Place it.", outie, 5),
+                .solveFreely("With the 5 in, the basics take over again. Finish the board."),
+                .celebrate("That's Innies & Outies. Wherever runs box in a block, compare its across clues with its down clues: what sticks out is the difference."),
+            ],
+            startingBoard: basicsStall(innieBoard)
+        )
+    }
+
+    @MainActor
+    private static var pairLesson: TutorialLesson {
+        let top = [GridPosition(row: 1, col: 3), GridPosition(row: 1, col: 4)]
+        let left = GridPosition(row: 2, col: 3)
+        let right = GridPosition(row: 2, col: 4)
+        return TutorialLesson(
+            id: "pairs",
+            technique: .regionPair,
+            title: Technique.regionPair.displayName,
+            summary: "Two cells, one known total",
+            puzzle: pairBoard,
+            steps: [
+                .say(TechniqueContent.lesson(for: .regionPair)),
+                .sayHighlighting("4 across at the top is 1 and 3. The order doesn't matter yet: together they make 4.", top),
+                .sayHighlighting("The two down clues through it, 5 and 7, make 12. They cover the 4 across and the two cells under it.", top + [left, right]),
+                .sayHighlighting("So those two cells make 12 − 4 = 8. They share the middle row, so 4 + 4 is out.", [left, right]),
+                .requireEntry("Your notes give this cell 2 or 4. A 4 would need another 4 beside it, so it's 2.", left, 2),
+                .requireEntry("Its partner completes the 8. Place the 6.", right, 6),
+                .solveFreely("The basics finish it from here."),
+                .celebrate("Pair Arithmetic: when the block sums leave two cells, their total is a clue of its own."),
+            ],
+            startingBoard: basicsStall(pairBoard)
+        )
+    }
+
+    @MainActor
+    private static var regionTotalsLesson: TutorialLesson {
+        let bottom = [GridPosition(row: 3, col: 4), GridPosition(row: 3, col: 5)]
+        let top = GridPosition(row: 1, col: 4)
+        let middle = [GridPosition(row: 2, col: 4), GridPosition(row: 2, col: 5)]
+        return TutorialLesson(
+            id: "regiontotals",
+            technique: .regionTotals,
+            title: Technique.regionTotals.displayName,
+            summary: "A few cells, one known total",
+            puzzle: regionTotalsBoard,
+            steps: [
+                .say(TechniqueContent.lesson(for: .regionTotals)),
+                .sayHighlighting("6 across at the bottom right covers two cells. The down clues through them, 6 and 7, make 13.", bottom),
+                .sayHighlighting("Those two down runs also cover three cells above it. Take away the 6 across, and these three make 13 − 6 = 7.", [top] + middle),
+                .sayHighlighting("Look at your notes: the two middle cells are both 2 or 3, side by side in one run. Whatever the order, they make 5.", middle),
+                .requireEntry("That leaves 7 − 5 = 2 for the top cell. Place it.", top, 2),
+                .requireEntry("6 down is 1, 2 and 3, and its 2 is spent now. The cell below takes the 3.", middle[0], 3),
+                .solveFreely("The rest is the basics. Finish the board."),
+                .celebrate("Region Totals: a total doesn't need to pin one cell to be useful. Pair up what you know and the rest falls out."),
+            ],
+            startingBoard: basicsStall(regionTotalsBoard)
+        )
+    }
+
+    @MainActor
+    private static var twoChoicesLesson: TutorialLesson {
+        let corner = GridPosition(row: 1, col: 4)
+        let beside = GridPosition(row: 1, col: 3)
+        let below = GridPosition(row: 2, col: 4)
+        let middleRow = (1...4).map { GridPosition(row: 2, col: $0) }
+        let tenDown = (1...3).map { GridPosition(row: $0, col: 3) }
+        return TutorialLesson(
+            id: "twochoices",
+            technique: .twoChoices,
+            title: Technique.twoChoices.displayName,
+            summary: "Try one, prove the other",
+            puzzle: twoChoicesBoard,
+            steps: [
+                .say(TechniqueContent.lesson(for: .twoChoices)),
+                .sayHighlighting("The basics stop here. The top-right corner is 1 or 2. Suppose it's 1, and follow only what that forces.", [corner]),
+                .sayHighlighting("7 across is 1, 2 and 4, so its 2 goes beside the corner. 3 down is 1 and 2, so its 2 goes below it.", [beside, below]),
+                .sayHighlighting("The middle row makes 25. Its first two cells are 8 and 9, which is 17, and the 2 makes 19. The third cell would be 6.", middleRow),
+                .sayHighlighting("Then 10 down has 2 and 6 in its top two cells, so its last cell would need another 2. Two 2s in one run.", tenDown),
+                .requireEntry("The corner can't be 1, so it's 2. Place it.", corner, 2),
+                .solveFreely("The 2 settles the top row and the right column. Finish the board."),
+                .celebrate("Two Choices is the last resort: use it only on a cell with two candidates, and only follow moves you're forced into."),
+            ],
+            startingBoard: basicsStall(twoChoicesBoard)
         )
     }
 
