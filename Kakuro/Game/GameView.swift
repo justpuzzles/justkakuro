@@ -402,7 +402,10 @@ struct GameView: View {
                 NumberPadView(game: game, arrangement: .keypad, keyHeight: 62)
             }
             .frame(width: plan.columnWidth)
-            .frame(maxWidth: .infinity)
+            // Across a book fold the column fills the trailing half. Flat, it
+            // keeps its own width: flexible there, it took half the window
+            // and squeezed a 951pt-wide board down to 400pt.
+            .frame(maxWidth: plan.boardRegion == nil ? nil : .infinity)
         }
     }
 
