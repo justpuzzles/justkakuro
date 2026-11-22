@@ -27,6 +27,7 @@ enum ScreenshotScene: String {
     @MainActor
     func stage(_ game: KakuroGame) {
         guard self == .game, game.phase == .playing else { return }
+        game.setElapsedForScreenshot(253)   // a believable clock for half a board
         let whites = game.puzzle.whitePositions.sorted()
         for (index, pos) in whites.enumerated() where (index * 7) % 11 < 6 {
             if case .white(let solution) = game.puzzle.cells[pos.row][pos.col] {

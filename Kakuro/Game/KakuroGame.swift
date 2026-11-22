@@ -346,6 +346,11 @@ final class KakuroGame {
         if phase == .paused { phase = .playing }
     }
 
+    #if DEBUG
+    /// Screenshot scenes only: a staged board shouldn't read 0:01.
+    func setElapsedForScreenshot(_ seconds: TimeInterval) { elapsed = seconds }
+    #endif
+
     // MARK: - Save / restore
 
     struct Snapshot: Codable {
