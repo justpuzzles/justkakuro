@@ -15,10 +15,16 @@ final class KakuroGame {
     private(set) var undoStack: [Move] = []
     private(set) var phase: Phase = .playing
     private(set) var elapsed: TimeInterval = 0
-    var selected: GridPosition?
+    /// Selecting a square ends a pad highlight: with a square selected the
+    /// pad enters digits, so nothing on screen could switch the highlight off
+    /// again and a key stayed lit while it was being used to type.
+    var selected: GridPosition? {
+        didSet { if selected != nil { highlightedDigit = nil } }
+    }
     var notesMode = false
     /// Digit currently highlighted from the pad (dims impossible cells).
-    var highlightedDigit: Int?
+    /// Only ever set while nothing is selected; see `toggleHighlight`.
+    private(set) var highlightedDigit: Int?
 
     /// Board state immediately before the most recent move. Mastery tracking
     /// needs it to ask "would the solver have made this move?" — reconstructing
@@ -139,15 +145,47 @@ final class KakuroGame {
 
     /// Applies a keystroke. Every case routes to input that already exists, so
     /// the keyboard cannot do anything the on-screen pad cannot.
-    func handle(_ command: PuzzleKeyCommand) {
+    ///
+    /// Returns true when a digit went into a square (as an entry or a note),
+    /// which is the one case the caller answers with a haptic.
+    @discardableResult
+    func handle(_ command: PuzzleKeyCommand) -> Bool {
         switch command {
-        case .digit(let digit): enter(digit)
+        case .digit(let digit):
+            guard phase == .playing else { return false }
+            // The pad's rule: with nothing selected a digit asks where it
+            // could go.
+            guard selected != nil else {
+                toggleHighlight(digit)
+                return false
+            }
+            enter(digit)
+            return true
         case .erase: clearSelected()
-        case .toggleNotes: notesMode.toggle()
+        // Not under the pause screen, where the change could not be seen.
+        case .toggleNotes: if phase == .playing { notesMode.toggle() }
         case .undo: undo()
-        case .deselect: selected = nil
+        // Escape backs out one step: the selection, then the highlight.
+        case .deselect:
+            if selected != nil { selected = nil } else { highlightedDigit = nil }
         case .move(let direction): moveSelection(direction)
+        case .confirm: resume()
         }
+        return false
+    }
+
+    /// Lights a digit from the pad (or a key) to show where it can still go;
+    /// the same digit again switches it off. Only with nothing selected.
+    func toggleHighlight(_ digit: Int) {
+        guard phase == .playing, selected == nil else { return }
+        highlightedDigit = highlightedDigit == digit ? nil : digit
+    }
+
+    /// Whether the highlighted digit rules this square out. A square that
+    /// already holds the digit is not ruled out: it is where the digit is.
+    func isDimmedByHighlight(at pos: GridPosition) -> Bool {
+        guard let digit = highlightedDigit, board.entries[pos] != digit else { return false }
+        return isImpossible(digit: digit, at: pos)
     }
 
     func place(_ digit: Int, at pos: GridPosition) {
@@ -388,6 +426,7 @@ final class KakuroGame {
             phase = .won
             lastTick = nil
             selected = nil
+            highlightedDigit = nil
         }
     }
 }

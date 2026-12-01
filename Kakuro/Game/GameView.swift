@@ -103,8 +103,7 @@ struct GameView: View {
         .navigationTitleDisplay(.inline)
         .swipeBackDisabled()
         .puzzleKeyboard { command in
-            game.handle(command)
-            if case .digit = command { Haptics.tap() }
+            if game.handle(command) { Haptics.tap() }
         }
         #if !os(tvOS)
         // On tvOS a toolbar is its own focus container outside the board's

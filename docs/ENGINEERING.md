@@ -390,6 +390,20 @@ it.
 - The saved game reaches the plist through cfprefsd, which buffers. Poll for
   `kakuro.saveGame.v1` rather than reading once.
 
+## Hardware keys on iOS: a first responder, not SwiftUI focus
+
+1.2 routed keys through `.focusable()` + `@FocusState` + `onKeyPress` on every platform. On an iPad with a keyboard attached (App Store build) no key did anything. The failure never reproduced in a simulator, Debug or Release, iPadOS 18.5, 26.5 or 27.0, through every flow tried. That is the trap: `onKeyPress` hears keys only while its view holds focus, focus was asked for once in `onAppear`, and a request that is not granted fails silently and is never repeated.
+
+- **iOS takes keys through `KeyCatcher`** (`Game/KeyboardInput.swift`): a zero-size `UIView` that is first responder and reads `pressesBegan`. It re-claims first responder on every SwiftUI update, on scene activation, when the window becomes key and on `GCKeyboardDidConnect`. It stands down while a sheet is presented.
+- **The Mac takes keys through `MacKeyMonitor`**: an `NSEvent` local monitor scoped to the board's window, quiet while a sheet is attached or a text field has focus (Numeriqo's pattern; Numeriqo measured `onKeyPress` dropping every key on the Mac). Only visionOS keeps `onKeyPress`; tvOS has neither.
+- **Digits map by key position** (`UIKeyboardHIDUsage`), so AZERTY's number row and the number pad work. Z (undo) and N (notes) map by character, because letters move with the layout. Keys with no usable key code fall back to the character.
+- **`pressesBegan` does not repeat.** Held arrows repeat on the catcher's own timer; nothing else repeats (a held digit would enter and clear in turn).
+- **The simulator proves the wiring, not the device.** `KeyboardUITests` types into a running board, and `idb ui key <HID usage>` sends real key events (30–38 digits, 41 Esc, 42 Backspace, 79–82 arrows). XCUITest on iOS does not deliver Escape or Backspace at all. A keyboard change still needs one pass on a real iPad before it ships.
+
+## The digit highlight belongs to "nothing selected"
+
+Tapping a pad digit with no square selected lights it and dims the squares it cannot go in. Through 1.2 only the same tap could switch it off, and with a square selected the pad enters digits, so the key stayed lit while it was being typed with. The rule now lives in `KakuroGame`: `highlightedDigit` is `private(set)`, set by `toggleHighlight` only while nothing is selected, and cleared by `selected`'s `didSet` and by a win. Squares that hold the digit are not dimmed. A digit key with nothing selected does what the pad does; Escape clears the selection first, then the highlight.
+
 ## Calibration workflow
 
 1. Build a CLI bench (above) that loops `makeTopology` → `fill` → mutate-repair → `LogicalSolver.solve`, collecting `DifficultyRater.score` for 30+ unique+solvable candidates per size

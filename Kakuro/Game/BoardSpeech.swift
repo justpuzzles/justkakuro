@@ -36,7 +36,7 @@ enum BoardSpeech {
             parts.append(notes.isEmpty ? "empty" : "notes \(notes.map(String.init).joined(separator: " "))")
         }
         parts += game.puzzle.runs(containing: pos).map(run)
-        if let digit = game.highlightedDigit, game.isImpossible(digit: digit, at: pos) {
+        if let digit = game.highlightedDigit, game.isDimmedByHighlight(at: pos) {
             parts.append("\(digit) can't go here")
         }
         return parts.joined(separator: ", ")

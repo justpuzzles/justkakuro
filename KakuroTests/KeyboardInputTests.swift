@@ -79,7 +79,7 @@ import Testing
     }
 
     @Test func unmappedKeysDoNothing() {
-        for key: KeyEquivalent in ["a", "!", .tab, .return, .space] {
+        for key: KeyEquivalent in ["a", "!", .tab] {
             #expect(command(key) == nil, "\(key.character) should not be bound")
         }
     }
@@ -173,4 +173,146 @@ import Testing
         game.handle(.deselect)
         #expect(game.selected == nil)
     }
+
+    /// Space and Return resume a paused game and do nothing to a live one.
+    @Test func confirmResumesAPausedGameOnly() {
+        #expect(command(.return) == .confirm)
+        #expect(command(.space) == .confirm)
+        let game = makeGame()
+        let pos = game.puzzle.whitePositions.min()!
+        game.selected = pos
+        game.handle(.confirm)
+        #expect(game.phase == .playing && game.board.entries[pos] == nil)
+        game.pause()
+        game.handle(.confirm)
+        #expect(game.phase == .playing)
+    }
+
+    /// The pause screen covers the pad; a key must not flip a mode behind it.
+    @Test func notesModeDoesNotToggleWhilePaused() {
+        let game = makeGame()
+        game.pause()
+        game.handle(.toggleNotes)
+        #expect(!game.notesMode)
+    }
+
+    /// The caller plays a haptic on true, so it has to mean "a digit went in".
+    @Test func handleReportsOnlyDigitsThatLanded() {
+        let game = makeGame()
+        #expect(game.handle(.digit(3)) == false, "nothing selected: a highlight, not an entry")
+        game.selected = game.puzzle.whitePositions.min()
+        #expect(game.handle(.digit(3)))
+        #expect(game.handle(.move(.right)) == false)
+        game.pause()
+        #expect(game.handle(.digit(4)) == false)
+    }
+
+    @Test func onlyTravelRepeatsWhileHeld() {
+        #expect(PuzzleKeyCommand.move(.left).repeats)
+        for command: PuzzleKeyCommand in [.digit(1), .erase, .undo, .toggleNotes, .deselect, .confirm] {
+            #expect(!command.repeats)
+        }
+    }
+
+    // MARK: - Digit highlight
+
+    /// The iPad report: 2 was lit from the pad, a square was selected, and 2
+    /// stayed lit with no way to switch it off.
+    @Test func selectingASquareEndsTheHighlight() {
+        let game = makeGame()
+        game.toggleHighlight(2)
+        #expect(game.highlightedDigit == 2)
+        game.tap(game.puzzle.whitePositions.min()!)
+        #expect(game.highlightedDigit == nil)
+
+        game.selected = nil
+        game.toggleHighlight(2)
+        game.moveSelection(.right)
+        #expect(game.highlightedDigit == nil, "arrowing onto a square selects it too")
+    }
+
+    @Test func theSameDigitAgainSwitchesTheHighlightOff() {
+        let game = makeGame()
+        game.toggleHighlight(2)
+        game.toggleHighlight(2)
+        #expect(game.highlightedDigit == nil)
+        game.toggleHighlight(2)
+        game.toggleHighlight(7)
+        #expect(game.highlightedDigit == 7)
+    }
+
+    @Test func aHighlightNeedsNothingSelected() {
+        let game = makeGame()
+        game.selected = game.puzzle.whitePositions.min()
+        game.toggleHighlight(2)
+        #expect(game.highlightedDigit == nil)
+    }
+
+    /// The keyboard follows the pad: a digit with nothing selected highlights,
+    /// and Escape backs out of the selection first, then the highlight.
+    @Test func keysHighlightAndEscapeClears() {
+        let game = makeGame()
+        game.handle(.digit(4))
+        #expect(game.highlightedDigit == 4)
+        #expect(game.board.entries.isEmpty)
+        game.handle(.deselect)
+        #expect(game.highlightedDigit == nil)
+    }
+
+    /// Squares holding the digit are where it is, not where it can't go.
+    @Test func squaresHoldingTheHighlightedDigitAreNotDimmed() {
+        let game = makeGame()
+        let pos = game.puzzle.whitePositions.min()!
+        game.place(2, at: pos)
+        game.toggleHighlight(2)
+        #expect(!game.isDimmedByHighlight(at: pos))
+        let mate = game.puzzle.runs(containing: pos).first!.cells.first { $0 != pos }!
+        #expect(game.isDimmedByHighlight(at: mate), "2 is spent in this run")
+    }
+
+    #if os(iOS)
+    // MARK: - Physical keys (iPhone and iPad)
+
+    private func physical(_ usage: UIKeyboardHIDUsage, _ characters: String = "",
+                          _ modifiers: UIKeyModifierFlags = []) -> PuzzleKeyCommand? {
+        PuzzleKeyCommand.from(usage: usage, characters: characters, modifiers: modifiers)
+    }
+
+    /// By position, so AZERTY's number row (symbols unless shifted) still
+    /// types digits, with or without Shift.
+    @Test func numberRowAndNumberPadEnterDigitsByPosition() {
+        #expect(physical(.keyboard1, "&") == .digit(1))
+        #expect(physical(.keyboard9, "ç") == .digit(9))
+        #expect(physical(.keyboard5, "5", .shift) == .digit(5))
+        #expect(physical(.keypad1, "1", .numericPad) == .digit(1))
+        #expect(physical(.keypad9, "9", .numericPad) == .digit(9))
+    }
+
+    @Test func physicalKeysCoverTheRestOfTheBoard() {
+        #expect(physical(.keyboard0, "0") == .erase)
+        #expect(physical(.keypad0, "0", .numericPad) == .erase)
+        #expect(physical(.keyboardDeleteOrBackspace) == .erase)
+        #expect(physical(.keyboardDeleteForward) == .erase)
+        #expect(physical(.keyboardEscape) == .deselect)
+        #expect(physical(.keyboardSpacebar, " ") == .confirm)
+        #expect(physical(.keyboardReturnOrEnter, "\r") == .confirm)
+        #expect(physical(.keyboardLeftArrow) == .move(.left))
+        #expect(physical(.keyboardRightArrow) == .move(.right))
+        #expect(physical(.keyboardUpArrow) == .move(.up))
+        #expect(physical(.keyboardDownArrow) == .move(.down))
+        #expect(physical(.keyboardN, "n") == .toggleNotes)
+        #expect(physical(.keyboardA, "a") == nil)
+    }
+
+    /// Z and N go by character: on a German keyboard the key that types Z
+    /// sits where Y does on a US one.
+    @Test func undoFollowsTheLayoutAndNeedsCommand() {
+        #expect(physical(.keyboardY, "z", .command) == .undo)
+        #expect(physical(.keyboardZ, "y", .command) == nil)
+        #expect(physical(.keyboardZ, "z") == nil)
+        #expect(physical(.keyboard1, "1", .command) == nil)
+        #expect(physical(.keyboard5, "5", .alternate) == nil)
+        #expect(physical(.keyboardN, "n", .control) == nil)
+    }
+    #endif
 }

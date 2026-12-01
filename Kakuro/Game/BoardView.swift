@@ -328,8 +328,7 @@ struct WhiteCellView: View {
             .contains { $0.cells.contains(position) }
     }
     private var isDimmed: Bool {
-        guard let digit = game.highlightedDigit else { return false }
-        return game.isImpossible(digit: digit, at: position)
+        game.isDimmedByHighlight(at: position)
     }
 
     var body: some View {

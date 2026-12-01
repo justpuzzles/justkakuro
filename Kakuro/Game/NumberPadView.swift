@@ -42,7 +42,7 @@ struct NumberPadView: View {
                 game.enter(digit)
                 Haptics.tap()
             } else {
-                game.highlightedDigit = game.highlightedDigit == digit ? nil : digit
+                game.toggleHighlight(digit)
                 Haptics.note()
             }
         } label: {

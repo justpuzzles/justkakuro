@@ -39,8 +39,7 @@ struct PracticeView: View {
             // Keys do nothing while the drill is still being generated, or when
             // the screen is showing the paywall instead of a board.
             guard let game else { return }
-            game.handle(command)
-            if case .digit = command { Haptics.tap() }
+            if game.handle(command) { Haptics.tap() }
         }
         .task(id: variant) {
             // Guard before generating: a drill search is expensive, and this

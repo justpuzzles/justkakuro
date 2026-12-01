@@ -60,7 +60,7 @@ struct TutorialView: View {
         // has no such buttons: a lesson is a fixed sequence, and letting the
         // keyboard unwind it would leave the script pointing at a step the
         // board no longer matches.
-        case .erase, .undo, .deselect:
+        case .erase, .undo, .deselect, .confirm:
             break
         }
     }
