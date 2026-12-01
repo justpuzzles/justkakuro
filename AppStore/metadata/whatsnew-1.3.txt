@@ -7,4 +7,8 @@ Two Choices: on a cell with two candidates, try one, follow only the forced move
 
 Each lesson starts on a small board exactly where the basics stall, with your notes filled in, and each technique has three practice drills. Hints now teach these steps too.
 
-If you finished the old curriculum, the first advanced lesson is already open.
+Innies & Outies is free for everyone. The other three come with the one-time purchase. If you finished the old curriculum, the first advanced lesson is already open.
+
+Made for iPhone Duo: open it up and the board gets bigger, with the combinations for your square right underneath. Fold it and the board moves to the top half. On iPad, the combinations now show beside the board instead of covering it.
+
+Fixed: a hardware keyboard on iPad did nothing, and a number pad key could stay highlighted.

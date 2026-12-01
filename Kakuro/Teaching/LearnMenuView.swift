@@ -31,7 +31,10 @@ struct LearnMenuView: View {
     }
 
     private func lessonRow(_ info: TutorialPuzzles.LessonInfo) -> some View {
-        let state = info.technique.map { mastery.state(of: $0) } ?? .learned
+        let recorded = info.technique.map { mastery.state(of: $0) } ?? .learned
+        // The free teaser is never mastery-locked (FeatureGate.teaserLesson).
+        let state: MasteryTracker.MasteryState =
+            recorded == .locked && FeatureGate.isMasteryBypassed(info.technique) ? .introduced : recorded
         // Two different locks. Mastery-locked rows are genuinely unreachable, so
         // they stay disabled. Paywalled rows stay tappable — a dead row neither
         // teaches nor sells.

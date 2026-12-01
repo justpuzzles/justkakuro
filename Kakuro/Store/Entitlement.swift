@@ -23,7 +23,7 @@ nonisolated enum PaidFeature: String, CaseIterable, Sendable, Identifiable {
     var pitch: String {
         switch self {
         case .advancedLessons:
-            "Ten more lessons: Cross Reference, High & Low, Last Candidate, Only Place, Combination Logic and Sum Arithmetic, then the advanced four: Innies & Outies, Pair Arithmetic, Region Totals and Two Choices."
+            "Nine more lessons: Cross Reference, High & Low, Last Candidate, Only Place, Combination Logic and Sum Arithmetic, then the advanced ones after Innies & Outies: Pair Arithmetic, Region Totals and Two Choices."
         case .practiceDrills:
             "Targeted drills for every technique, with mastery tracking that knows what you've actually earned unaided."
         case .teachingHints:
@@ -45,10 +45,22 @@ nonisolated enum FeatureGate {
     /// game and to feel what the hint engine would be doing for you.
     static let freeLessonCeiling: Technique = .magicBlock
 
+    /// One advanced lesson is free as a teaser (Kai, 2026-12-01): Innies &
+    /// Outies, the technique Kakuro players search for by name, and one whose
+    /// rule needs nothing beyond adding clues up. Free players reach it
+    /// without the mastery path in between; see `isMasteryBypassed`.
+    static let teaserLesson: Technique = .innieOutie
+
     static func isLessonAvailable(_ technique: Technique?, unlocked: Bool) -> Bool {
         guard !unlocked else { return true }
         guard let technique else { return true }  // the rules lesson
-        return technique <= freeLessonCeiling
+        return technique <= freeLessonCeiling || technique == teaserLesson
+    }
+
+    /// The teaser opens whatever the mastery path says: the lessons before it
+    /// are paid, so a free player could otherwise never reach it.
+    static func isMasteryBypassed(_ technique: Technique?) -> Bool {
+        technique == teaserLesson
     }
 
     static func isSizeAvailable(_ size: BoardSize, unlocked: Bool) -> Bool {

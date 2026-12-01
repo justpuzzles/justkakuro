@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// The play screen: board, pad, toolbar, hints, pause and win states.
 struct GameView: View {
@@ -13,6 +14,9 @@ struct GameView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if !os(tvOS)
+    @Environment(\.requestReview) private var requestReview
+    #endif
     #if os(iOS) || os(visionOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -43,6 +47,9 @@ struct GameView: View {
     /// Presented once the win sheet is gone: two sheets cannot be up at once,
     /// and the paywall is rooted above the NavigationStack.
     @State private var pendingPaywall: PaidFeature?
+    /// Set by a win that reached the review threshold; asked once the win
+    /// sheet is closed, and never on top of the paywall.
+    @State private var pendingReview = false
     #if os(tvOS)
     /// tvOS only: Select on a focused cell opens the digit chooser.
     @State private var choosingDigit = false
@@ -149,6 +156,9 @@ struct GameView: View {
                     time: game.elapsed, daily: game.dailyKey)
                 newBestTime = result.newBestTime
                 replayOf = result.firstDailyTime
+                if !ReviewPrompt.isSuppressed, ReviewPrompt.recordWin() {
+                    pendingReview = true
+                }
                 celebrate()
             } else {
                 // A hint is a look at the board, which pausing hides.
@@ -205,8 +215,20 @@ struct GameView: View {
         .sheet(isPresented: $showWinSheet, onDismiss: {
             if let feature = pendingPaywall {
                 pendingPaywall = nil
+                pendingReview = false
                 // Rooted above the NavigationStack, so it presents over Home.
                 paywall.present(feature)
+            } else if pendingReview {
+                pendingReview = false
+                ReviewPrompt.markAsked()
+                #if !os(tvOS)
+                let ask = requestReview
+                Task { @MainActor in
+                    // Once the game has gone and Home has settled.
+                    try? await Task.sleep(for: .seconds(1))
+                    ask()
+                }
+                #endif
             }
             // Done, a swipe down and "See what's included" all end here, and
             // all leave the game: there is nothing left to do on a solved

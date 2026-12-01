@@ -6,13 +6,20 @@ import Testing
 
     // MARK: - FeatureGate
 
-    /// The free tier is exactly: the rules lesson, No Repeats, Magic Blocks.
-    /// Spelled out as a literal set so that "simplifying" the gate later fails
-    /// here rather than in the App Store.
-    @Test func freeLessonsAreExactlyTheFirstThree() {
+    /// The free tier is exactly: the rules lesson, No Repeats, Magic Blocks,
+    /// and Innies & Outies as the one advanced teaser. Spelled out as a literal
+    /// set so that "simplifying" the gate later fails here rather than in the
+    /// App Store.
+    @Test func freeLessonsAreTheFirstThreeAndTheTeaser() {
         let free = ([nil] + Technique.allCases.map { Optional($0) })
             .filter { FeatureGate.isLessonAvailable($0, unlocked: false) }
-        #expect(free == [nil, .duplicateInRun, .magicBlock])
+        #expect(free == [nil, .duplicateInRun, .magicBlock, .innieOutie])
+    }
+
+    @Test func onlyTheTeaserSkipsTheMasteryPath() {
+        let bypassed = ([nil] + Technique.allCases.map { Optional($0) })
+            .filter { FeatureGate.isMasteryBypassed($0) }
+        #expect(bypassed == [.innieOutie])
     }
 
     @Test func unlockingOpensEveryLesson() {
