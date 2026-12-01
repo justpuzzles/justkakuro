@@ -5,7 +5,14 @@ struct ContentView: View {
     @Environment(PuzzleCache.self) private var cache
     @Environment(PaywallPresenter.self) private var paywall
 
-    @State private var path: [Route] = []
+    @State private var path: [Route] = Self.initialPath
+
+    private static var initialPath: [Route] {
+        #if DEBUG
+        if let scene = ScreenshotScene.current { return scene.initialPath }
+        #endif
+        return []
+    }
 
     var body: some View {
         NavigationStack(path: $path) {

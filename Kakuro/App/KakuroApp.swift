@@ -56,6 +56,9 @@ struct KakuroApp: App {
                 .onAppear {
                     Haptics.enabled = progress.settings.hapticsEnabled
                 }
+                #if DEBUG
+                .modifier(DebugWindowFrame())
+                #endif
                 // Tall enough for the stacked phone layout to stay the sensible
                 // one at the default size, and wide enough that widening the
                 // window is what switches to board-beside-pad.

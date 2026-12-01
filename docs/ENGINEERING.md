@@ -297,6 +297,68 @@ mastery records persist raw values, so never insert before them).
 - **Gating is unchanged:** lessons past Magic Blocks and all drills are in the
   unlock, so the advanced four are paid. The paywall pitch says "ten more lessons".
 
+## iPhone Duo layouts (1.3, branch `duo`)
+
+The play screen is laid out by `GameLayout` (`Game/GameLayout.swift`) from the
+window's **shape**, its **width class** and the Duo's **fold**: never from the
+device, the idiom or `UIInterfaceOrientation`. The table in that file is the
+spec. In short:
+
+- Compact (iPhone, Duo outer display): unchanged, combinations stay a sheet.
+- Tall regular (iPad portrait, Duo inner portrait): `CombinationPanel(.strip)`
+  above the pad, which has 54pt keys.
+- Wide regular (iPad landscape, Mac, Duo inner landscape): board leading, a
+  side column with status, `CombinationPanel(.card)`, `SessionCard` and the
+  3×3 keypad with 62pt keys (`NumberPadView(arrangement: .keypad)`).
+- An active fold (`ActiveFold.read`, `GeometryProxy.reservedRegions(kind:
+  .division)` on iOS 27.1) splits the stack at the fold: tabletop puts the
+  board above it and everything else below, book puts the board leading
+  and the column trailing. The stack's spacing **is** the fold's band, so
+  the board can never straddle it. A flat Duo's fold is inactive and zero
+  wide, so nothing changes while the device is flat.
+
+Traps:
+
+- **The combinations used to cover the board everywhere.** The sheet carried
+  `.presentationCompactAdaptation(.popover)` but was presented with `.sheet`,
+  which made it a sheet even on iPad. A regular-width window now shows the
+  panel inline and never presents the sheet.
+- **State that a fold must keep lives in the model.** Opening or closing the
+  Duo swaps compact and regular width mid-game. The pinned clue
+  (`KakuroGame.combinationClue`) drives both the sheet (compact) and the
+  panel (regular), so it moves between them instead of being dropped. The
+  sheet's binding only writes nil back while compact.
+- **One view tree for every shape.** `legacyLayout` switches an `AnyLayout`
+  between `HStackLayout` and `VStackLayout` rather than branching into two
+  stacks. Branches gave the board a new identity on every fold, which replayed
+  its entrance animation.
+- **The side column is short.** On a 669pt-high window, two runs of
+  combinations plus the 62pt keypad leave no room for the session card, so a
+  `ViewThatFits` drops it before the combinations. The card itself scrolls
+  once a run's sets (20 in 4 has twelve) outgrow the column.
+- **No `ArrangementView`.** Its split ratio is not documented closely enough
+  to keep the board a whole number of cells and the column at a fixed width.
+  `reservedRegions` gives the same result with layouts that stay identical to
+  iOS 18 while flat.
+- **Simctl alone cannot open or fold a Duo.** The device boots closed and
+  only the outer display draws; the inner framebuffer stays black, and
+  `simctl io screenConfig` power and geometry don't change that.
+  `studio/duo/tools/duo-pose.sh <udid> close|portrait|landscape|tabletop|book`
+  does it (SpringBoard's display tool service through `simctl spawn`), and
+  its tabletop and book poses report a real active `.division` region, so the
+  folded layouts were checked for real. Screenshots: `simctl io <udid>
+  screenshot --display=LCD-1` (inner) or `--display=LCD` (outer);
+  `studio/duo/tools/duo_capture.py` does a clean install per shot. Opened
+  flat, a portrait-only iPhone app gets a real 951×669 landscape window, so
+  the wide layout is not hypothetical. DEBUG builds also take `-KakuroWindow
+  669x951` (lays the app out in a window that size, scaled to fit, for an
+  iPad simulator) and `-KakuroDebugFold` (a fake 34pt fold across the
+  window's middle). `-KakuroScreenshotScene game` opens a medium board
+  part-solved with a run selected. All three are compiled out of Release.
+- **The side column keeps its own width while flat.** Given a flexible outer
+  frame too, it took half of the 951pt landscape window and the board shrank
+  to 400pt. Only across a book fold does it fill the trailing half.
+
 ## The privacy manifest key is NSPrivacyAccessedAPITypeReasons
 
 `Kakuro/PrivacyInfo.xcprivacy` declares one required-reason API: `UserDefaults`

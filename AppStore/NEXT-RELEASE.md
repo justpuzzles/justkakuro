@@ -32,3 +32,28 @@ in a simulator, so the simulator cannot sign this off.
 - [ ] After the ⋯ menu, a hint, Pause (Space resumes) and switching apps
 - [ ] Pad highlight: light a digit with nothing selected, select a square,
       the key goes dark
+
+# 1.3: iPhone Duo (branch `duo`)
+
+What's New line drafts (one of these, alongside the advanced lessons):
+
+- "Made for iPhone Duo: open it up and the board gets bigger, with the
+  combinations for your square right underneath. Fold it and the board moves
+  to the top half."
+- Short: "iPhone Duo and iPad: combinations now show beside the board instead
+  of covering it."
+
+Screenshots in `AppStore/screenshots/duo-upload/`, numbered in display order:
+
+- [x] `01-inner-light-game.png` inner portrait (2007×2853): a medium board half
+      solved, a run selected, the combinations strip.
+- [x] `02-inner-light-game-landscape.png` inner landscape (2853×2007): the side
+      column with the combinations card and the 3×3 pad.
+- [x] `03-outer-light-game.png` outer (1398×2034).
+- [x] `04-inner-dark-game.png`, `05-outer-dark-game.png`: the same in dark.
+
+`DUO_UDID=<udid> python3 AppStore/capture_duo.py` (on `studio/duo/tools/duo_capture.py`,
+`-KakuroScreenshotScene game -KakuroScreenshotUnlock`). Boards are random: the 01 and 04
+boards were picked from a few takes. Not uploaded; upload with
+`studio/appstoreconnect/tools/duo_record.py kakuro` once 1.3 exists in ASC
+(see `studio/appstoreconnect/screenshots/DUO-MANIFEST.md`).

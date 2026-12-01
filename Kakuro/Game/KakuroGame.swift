@@ -25,6 +25,14 @@ final class KakuroGame {
     /// Digit currently highlighted from the pad (dims impossible cells).
     /// Only ever set while nothing is selected; see `toggleHighlight`.
     private(set) var highlightedDigit: Int?
+    /// The clue the player tapped for its combinations, or nil.
+    ///
+    /// Held here rather than in the view because the same tap is shown two
+    /// ways: a sheet in a compact window and an inline panel in a regular one.
+    /// Opening or closing an iPhone Duo swaps one for the other mid-game, and
+    /// view state in either branch would be thrown away with it. Not saved:
+    /// a resumed game opens with nothing pinned.
+    var combinationClue: GridPosition?
 
     /// Board state immediately before the most recent move. Mastery tracking
     /// needs it to ask "would the solver have made this move?" — reconstructing
@@ -375,6 +383,11 @@ final class KakuroGame {
     func resume() {
         if phase == .paused { phase = .playing }
     }
+
+    #if DEBUG
+    /// Screenshot scenes only: a staged board shouldn't read 0:01.
+    func setElapsedForScreenshot(_ seconds: TimeInterval) { elapsed = seconds }
+    #endif
 
     // MARK: - Save / restore
 
